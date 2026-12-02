@@ -466,7 +466,7 @@ describe('TabContextMenu', () => {
     const settings = { id: 'c1', kind: 'collection' as const, name: 'Billing', description: '', auth: { type: 'inherit' }, headers: [], scripts: { preRequest: '', postResponse: '', disabled: [] }, inheritScripts: null } as never
     act(() =>
       useItemSettingsStore.setState({
-        items: { c1: { status: 'ready', loadError: null, base: settings, draft: settings, bulkText: null, dirty: true, saving: false, failure: null, stale: false, section: 'overview' } },
+        items: { c1: { status: 'ready', loadError: null, base: settings, draft: settings, bulkText: null, dirty: true, saving: false, failure: null, stale: false, section: 'overview', inspection: null } },
       }),
     )
     expect(within(collectionTab).getByRole('img', { name: 'Unsaved changes' })).toBeInTheDocument()
@@ -518,7 +518,7 @@ describe('TabContextMenu', () => {
     useEnvironmentsStore.setState({ environments: [{ id: 'e1', name: 'dev', color: 'green', confirmBeforeSend: false, error: null }], status: 'ready' })
     const settings = { id: 'c1', kind: 'collection' as const, name: 'Billing', description: '', auth: { type: 'inherit' }, headers: [], scripts: { preRequest: '', postResponse: '', disabled: [] }, inheritScripts: null } as never
     useItemSettingsStore.setState({
-      items: { c1: { status: 'ready', loadError: null, base: settings, draft: settings, bulkText: null, dirty: false, saving: false, failure: null, stale: false, section: 'overview' } },
+      items: { c1: { status: 'ready', loadError: null, base: settings, draft: settings, bulkText: null, dirty: false, saving: false, failure: null, stale: false, section: 'overview', inspection: null } },
     })
     act(() => useTabsStore.getState().openItemTab({ kind: 'collection', itemId: 'c1' }, 'pinned'))
     const collectionTabId = useTabsStore.getState().activeTabId!

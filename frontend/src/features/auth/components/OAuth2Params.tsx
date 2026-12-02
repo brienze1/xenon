@@ -1,11 +1,17 @@
-import type { OAuth2Param, OAuth2ParamTarget } from '@/platform/mappers/request'
+import type { OAuth2Auth, OAuth2Param, OAuth2ParamTarget } from '@/platform/mappers/request'
 import { Button } from '@/shared/ui/button/Button'
 import { IconButton } from '@/shared/ui/icon-button/IconButton'
+import { SingleLineEditor } from '@/shared/ui/single-line-editor/SingleLineEditor'
+import type { AuthFieldVariables } from '@/features/auth/model'
 import styles from './AuthForm.module.css'
+
+type OAuth2ParamList = 'authRequestParams' | 'tokenRequestParams' | 'refreshRequestParams'
 
 interface OAuth2ParamsProps {
   label: string
-  name: string
+  /** The list these rows are in, for their inspection names (`auth.oauth2.<list>.<index>.key`). */
+  list: OAuth2ParamList & keyof OAuth2Auth
+  variables?: AuthFieldVariables
   params: OAuth2Param[]
   targets: OAuth2ParamTarget[]
   onChange: (params: OAuth2Param[]) => void
@@ -13,7 +19,7 @@ interface OAuth2ParamsProps {
 
 const TARGET_LABELS: Record<OAuth2ParamTarget, string> = { request_url: 'URL', request_body: 'Request body', request_header: 'Header' }
 
-export function OAuth2Params({ label, name, params, targets, onChange }: OAuth2ParamsProps) {
+export function OAuth2Params({ label, list, params, targets, variables, onChange }: OAuth2ParamsProps) {
   const update = (index: number, change: Partial<OAuth2Param>) => onChange(params.map((param, at) => (at === index ? { ...param, ...change } : param)))
   return (
     <fieldset className={styles.params}>
@@ -26,23 +32,21 @@ export function OAuth2Params({ label, name, params, targets, onChange }: OAuth2P
             checked={param.enabled}
             onChange={(event) => update(index, { enabled: event.target.checked })}
           />
-          <input
-            name={`${name}-key-${index}`}
-            aria-label={`${label} key ${index + 1}`}
-            autoComplete="off"
-            spellCheck={false}
-            className={styles.input}
+          <SingleLineEditor
+            label={`${label} key ${index + 1}`}
             value={param.key}
-            onChange={(event) => update(index, { key: event.target.value })}
+            decorations={variables?.decorationsOf(`auth.oauth2.${list}.${index}.key`)}
+            completionSource={variables?.completionSource}
+            className={styles.editor}
+            onChange={(key) => update(index, { key })}
           />
-          <input
-            name={`${name}-value-${index}`}
-            aria-label={`${label} value ${index + 1}`}
-            autoComplete="off"
-            spellCheck={false}
-            className={styles.input}
+          <SingleLineEditor
+            label={`${label} value ${index + 1}`}
             value={param.value}
-            onChange={(event) => update(index, { value: event.target.value })}
+            decorations={variables?.decorationsOf(`auth.oauth2.${list}.${index}.value`)}
+            completionSource={variables?.completionSource}
+            className={styles.editor}
+            onChange={(value) => update(index, { value })}
           />
           <select
             aria-label={`${label} send as ${index + 1}`}

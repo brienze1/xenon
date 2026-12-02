@@ -681,6 +681,26 @@ describe('bootstrap', () => {
     cleanup()
   })
 
+  it('inspects the open collection and folder auth again when variables, the vault or the active environment change', async () => {
+    vi.mocked(services.listWorkspaces).mockResolvedValue({ workspaces: [acme], activeLocalId: null })
+    const cleanup = await started()
+    useWorkspacesStore.setState({ activeLocalId: 'A' })
+    const refreshInspections = vi.fn()
+    const original = useItemSettingsStore.getState().refreshInspections
+    useItemSettingsStore.setState({ refreshInspections })
+    handlers.variablesChanged?.({ localId: 'other', scopes: ['globals'], reason: null })
+    expect(refreshInspections).not.toHaveBeenCalled()
+    handlers.variablesChanged?.({ localId: 'A', scopes: ['globals'], reason: null })
+    expect(refreshInspections).toHaveBeenCalledTimes(1)
+    handlers.vaultStatusChanged?.(lockedVault)
+    expect(refreshInspections).toHaveBeenCalledTimes(2)
+    useEnvironmentsStore.setState({ activeId: 'e2' })
+    expect(refreshInspections).toHaveBeenCalledTimes(3)
+    useItemSettingsStore.setState({ refreshInspections: original })
+    useEnvironmentsStore.getState().reset()
+    cleanup()
+  })
+
   it('refreshes the environments and the open variable tables when variables change', async () => {
     vi.mocked(services.listWorkspaces).mockResolvedValue({ workspaces: [acme], activeLocalId: null })
     vi.mocked(variables.getVariableTable).mockResolvedValue({ scope: 'globals', revision: '', rows: [], warnings: [] })

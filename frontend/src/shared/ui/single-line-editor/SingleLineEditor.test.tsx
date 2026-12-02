@@ -104,4 +104,34 @@ describe('SingleLineEditor', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Done' }))
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument()
   })
+
+  it('masks literal text but keeps references readable and decorated when masked', async () => {
+    const onChange = vi.fn()
+    const decorations: EditorDecoration[] = [{ from: 4, to: 9, tone: 'success', tooltip: 'resolved' }]
+    render(<SingleLineEditor value="pa55{{x}}" label="Password" onChange={onChange} decorations={decorations} masked />)
+    const textbox = screen.getByRole('textbox', { name: 'Password' })
+    await waitFor(() => expect(textbox).toHaveTextContent('••••{{x}}'))
+    expect(textbox.textContent).not.toContain('pa55')
+    expect(await screen.findByTitle('resolved')).toHaveTextContent('{{x}}')
+    await userEvent.click(textbox)
+    await userEvent.keyboard('{End}9')
+    expect(onChange).toHaveBeenLastCalledWith('pa55{{x}}9')
+  })
+
+  it('blocks copy, cut and dragging text out only while masked', () => {
+    const { rerender } = render(<SingleLineEditor value="pa55" label="Password" onChange={vi.fn()} masked />)
+    const textbox = screen.getByRole('textbox', { name: 'Password' })
+    for (const type of ['copy', 'cut', 'dragstart']) {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      textbox.dispatchEvent(event)
+      expect(event.defaultPrevented, type).toBe(true)
+    }
+    rerender(<SingleLineEditor value="pa55" label="Password" onChange={vi.fn()} />)
+    expect(screen.getByRole('textbox', { name: 'Password' })).toHaveTextContent('pa55')
+    for (const type of ['copy', 'cut', 'dragstart']) {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      screen.getByRole('textbox', { name: 'Password' }).dispatchEvent(event)
+      expect(event.defaultPrevented, type).toBe(false)
+    }
+  })
 })

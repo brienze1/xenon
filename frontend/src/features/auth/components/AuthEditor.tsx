@@ -1,6 +1,8 @@
 import type { AuthType, RequestAuth } from '@/platform/mappers/request'
+import type { AuthFieldVariables } from '@/features/auth/model'
 import { ApiKeyForm } from './ApiKeyForm'
 import styles from './AuthForm.module.css'
+import { AuthTextField } from './AuthTextField'
 import { AwsV4Form } from './AwsV4Form'
 import { DigestForm } from './DigestForm'
 import { OAuth2Form } from './OAuth2Form'
@@ -12,6 +14,8 @@ interface AuthEditorProps {
   /** The item whose auth this is (or the tab of an unsaved request): OAuth 2.0 tokens are kept per owner. */
   ownerId: string
   kind: AuthOwnerKind
+  /** Highlights and completes `{{variables}}` in the text fields; without it they are plain one-line editors. */
+  variables?: AuthFieldVariables
   onChange: (auth: RequestAuth) => void
 }
 
@@ -52,7 +56,7 @@ const INHERIT_NOTES: Record<AuthOwnerKind, string> = {
   folder: 'Uses the auth of the folder or collection above.',
 }
 
-export function AuthEditor({ auth, ownerId, kind, onChange }: AuthEditorProps) {
+export function AuthEditor({ auth, ownerId, kind, variables, onChange }: AuthEditorProps) {
   return (
     <div className={styles.form}>
       <label className={styles.field}>
@@ -71,48 +75,31 @@ export function AuthEditor({ auth, ownerId, kind, onChange }: AuthEditorProps) {
       {auth.type === 'inherit' ? <p className={styles.note}>{INHERIT_NOTES[kind]}</p> : null}
       {auth.type === 'none' ? <p className={styles.note}>No authorization is sent.</p> : null}
       {auth.type === 'bearer' ? (
-        <label className={styles.field}>
-          Token
-          <input
-            name="bearer-token"
-            autoComplete="off"
-            className={styles.input}
-            spellCheck={false}
-            value={auth.bearer.token}
-            onChange={(event) => onChange({ ...auth, bearer: { token: event.target.value } })}
-          />
-        </label>
+        <AuthTextField label="Token" field="auth.bearer.token" value={auth.bearer.token} variables={variables} onChange={(token) => onChange({ ...auth, bearer: { token } })} />
       ) : null}
       {auth.type === 'basic' ? (
         <div className={styles.row}>
-          <label className={styles.field}>
-            Username
-            <input
-              name="basic-username"
-              autoComplete="off"
-              className={styles.input}
-              spellCheck={false}
-              value={auth.basic.username}
-              onChange={(event) => onChange({ ...auth, basic: { ...auth.basic, username: event.target.value } })}
-            />
-          </label>
-          <label className={styles.field}>
-            Password
-            <input
-              name="basic-password"
-              autoComplete="new-password"
-              type="password"
-              className={styles.input}
-              value={auth.basic.password}
-              onChange={(event) => onChange({ ...auth, basic: { ...auth.basic, password: event.target.value } })}
-            />
-          </label>
+          <AuthTextField
+            label="Username"
+            field="auth.basic.username"
+            value={auth.basic.username}
+            variables={variables}
+            onChange={(username) => onChange({ ...auth, basic: { ...auth.basic, username } })}
+          />
+          <AuthTextField
+            label="Password"
+            field="auth.basic.password"
+            value={auth.basic.password}
+            secret
+            variables={variables}
+            onChange={(password) => onChange({ ...auth, basic: { ...auth.basic, password } })}
+          />
         </div>
       ) : null}
-      {auth.type === 'apikey' ? <ApiKeyForm apikey={auth.apikey} onChange={(apikey) => onChange({ ...auth, apikey })} /> : null}
-      {auth.type === 'oauth2' ? <OAuth2Form oauth2={auth.oauth2} ownerId={ownerId} onChange={(oauth2) => onChange({ ...auth, oauth2 })} /> : null}
-      {auth.type === 'awsv4' ? <AwsV4Form awsv4={auth.awsv4} onChange={(awsv4) => onChange({ ...auth, awsv4 })} /> : null}
-      {auth.type === 'digest' ? <DigestForm digest={auth.digest} onChange={(digest) => onChange({ ...auth, digest })} /> : null}
+      {auth.type === 'apikey' ? <ApiKeyForm apikey={auth.apikey} variables={variables} onChange={(apikey) => onChange({ ...auth, apikey })} /> : null}
+      {auth.type === 'oauth2' ? <OAuth2Form oauth2={auth.oauth2} ownerId={ownerId} variables={variables} onChange={(oauth2) => onChange({ ...auth, oauth2 })} /> : null}
+      {auth.type === 'awsv4' ? <AwsV4Form awsv4={auth.awsv4} variables={variables} onChange={(awsv4) => onChange({ ...auth, awsv4 })} /> : null}
+      {auth.type === 'digest' ? <DigestForm digest={auth.digest} variables={variables} onChange={(digest) => onChange({ ...auth, digest })} /> : null}
     </div>
   )
 }

@@ -1,39 +1,20 @@
 import type { ApiKeyAuth, ApiKeyLocation } from '@/platform/mappers/request'
+import type { AuthFieldVariables } from '@/features/auth/model'
 import styles from './AuthForm.module.css'
+import { AuthTextField } from './AuthTextField'
 
 interface ApiKeyFormProps {
   apikey: ApiKeyAuth
+  variables?: AuthFieldVariables
   onChange: (apikey: ApiKeyAuth) => void
 }
 
-export function ApiKeyForm({ apikey, onChange }: ApiKeyFormProps) {
+export function ApiKeyForm({ apikey, variables, onChange }: ApiKeyFormProps) {
   return (
     <div className={styles.form}>
       <div className={styles.row}>
-        <label className={styles.field}>
-          Key
-          <input
-            name="apikey-key"
-            autoComplete="off"
-            spellCheck={false}
-            className={styles.input}
-            value={apikey.key}
-            placeholder="X-Api-Key…"
-            onChange={(event) => onChange({ ...apikey, key: event.target.value })}
-          />
-        </label>
-        <label className={styles.field}>
-          Value
-          <input
-            name="apikey-value"
-            autoComplete="off"
-            spellCheck={false}
-            className={styles.input}
-            value={apikey.value}
-            placeholder="{{api_key}}…"
-            onChange={(event) => onChange({ ...apikey, value: event.target.value })}
-          />
-        </label>
+        <AuthTextField label="Key" field="auth.apikey.key" value={apikey.key} placeholder="X-Api-Key…" variables={variables} onChange={(key) => onChange({ ...apikey, key })} />
+        <AuthTextField label="Value" field="auth.apikey.value" value={apikey.value} placeholder="{{api_key}}…" variables={variables} onChange={(value) => onChange({ ...apikey, value })} />
       </div>
       <label className={styles.field}>
         Add to

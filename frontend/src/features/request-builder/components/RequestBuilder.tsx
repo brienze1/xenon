@@ -37,6 +37,20 @@ interface RequestBuilderProps {
   mode?: RequestBuilderMode
 }
 
+interface TabVariableCardProps {
+  tabId: string
+  name: string
+  close: () => void
+}
+
+/** The variable card of a request tab: fed by the tab's inspection, which it refreshes after a change. */
+function TabVariableCard({ tabId, name, close }: TabVariableCardProps) {
+  const inspection = useRequestBuilderStore((state) => state.tabs[tabId]?.inspection ?? null)
+  const inspect = useRequestBuilderStore((state) => state.inspect)
+  const onChanged = useCallback(() => inspect(tabId), [inspect, tabId])
+  return <VariableCard name={name} close={close} inspection={inspection} onChanged={onChanged} showRequestLink />
+}
+
 export function RequestBuilder({ tabId, scripts, auth, breadcrumb, mode = 'request' }: RequestBuilderProps) {
   const error = useRequestBuilderStore((state) => state.tabs[tabId]?.error ?? null)
   const conflict = useRequestBuilderStore((state) => state.tabs[tabId]?.conflict === true)
@@ -44,7 +58,7 @@ export function RequestBuilder({ tabId, scripts, auth, breadcrumb, mode = 'reque
   const save = useRequestBuilderStore((state) => state.save)
   const openSaved = useRequestBuilderStore((state) => state.openSaved)
   const headingId = useId()
-  const renderCard = useCallback<RenderDecorationCard>((name, close) => <VariableCard tabId={tabId} name={name} close={close} />, [tabId])
+  const renderCard = useCallback<RenderDecorationCard>((name, close) => <TabVariableCard tabId={tabId} name={name} close={close} />, [tabId])
 
   function loadFromDisk() {
     const requestId = useRequestBuilderStore.getState().tabs[tabId]?.draft.id ?? ''

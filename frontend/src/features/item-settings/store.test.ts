@@ -1,14 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '@/platform/errors'
 import { emptyAuth } from '@/platform/mappers/request'
+import type { VariableInspection } from '@/platform/mappers/inspection'
 import type { ItemSettings } from '@/platform/mappers/tree'
 
 vi.mock('@/platform/services/tree', () => ({ getTree: vi.fn(), searchTree: vi.fn(), getItemSettings: vi.fn(), saveItemSettings: vi.fn() }))
 vi.mock('@/platform/services/requests', () => ({ parseBulk: vi.fn(), formatBulk: vi.fn() }))
 vi.mock('@/platform/services/workspaces', () => ({ listWorkspaces: vi.fn(), createWorkspace: vi.fn(), activateWorkspace: vi.fn() }))
+vi.mock('@/platform/services/variables', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/platform/services/variables')>()),
+  inspectItemVariables: vi.fn(),
+  suggestItemVariables: vi.fn(),
+}))
 
 const tree = await import('@/platform/services/tree')
 const requests = await import('@/platform/services/requests')
+const variables = await import('@/platform/services/variables')
+const { INSPECT_DELAY_MS } = await import('@/features/request-builder/store')
 const { useWorkspacesStore } = await import('@/features/workspaces/store')
 const { isItemDirty, useItemSettingsStore } = await import('./store')
 
@@ -23,6 +31,12 @@ const billing: ItemSettings = {
   inheritScripts: null,
 }
 
+const INSPECTION: VariableInspection = {
+  references: [{ field: 'auth.bearer.token', name: 'team_token', start: 0, end: 14, status: 'resolved', scope: 'collection', displayValue: 't-1', secret: false }],
+  variables: [],
+  scopes: { collection: 'collection:c1' },
+}
+
 function store() {
   return useItemSettingsStore.getState()
 }
@@ -34,6 +48,7 @@ describe('item settings store', () => {
     useWorkspacesStore.setState({ activeLocalId: 'ws' })
     vi.mocked(tree.getItemSettings).mockResolvedValue(billing)
     vi.mocked(tree.saveItemSettings).mockImplementation(async (_localId, settings) => settings)
+    vi.mocked(variables.inspectItemVariables).mockResolvedValue(INSPECTION)
   })
 
   it('loads an item once and keeps its edits as a dirty draft', async () => {
@@ -159,5 +174,64 @@ describe('item settings store', () => {
     await store().open('c1')
     expect(tree.getItemSettings).toHaveBeenCalledTimes(1)
     expect(store().items.c1?.section).toBe('runner')
+  })
+
+  describe('auth variables', () => {
+    it('inspects the auth once the item is loaded', async () => {
+      await store().open('c1')
+      await vi.waitFor(() => expect(store().items.c1?.inspection).toEqual(INSPECTION))
+      expect(variables.inspectItemVariables).toHaveBeenCalledWith('ws', 'c1', billing.auth)
+    })
+
+    it('inspects again after an auth edit settles, and not after other edits', async () => {
+      await store().open('c1')
+      await vi.waitFor(() => expect(variables.inspectItemVariables).toHaveBeenCalledTimes(1))
+      vi.useFakeTimers()
+      try {
+        store().edit('c1', { description: 'Edited' })
+        vi.advanceTimersByTime(INSPECT_DELAY_MS * 2)
+        expect(variables.inspectItemVariables).toHaveBeenCalledTimes(1)
+        const auth = { ...emptyAuth(), type: 'bearer' as const, bearer: { token: '{{te' } }
+        store().edit('c1', { auth })
+        store().edit('c1', { auth: { ...auth, bearer: { token: '{{team_token}}' } } })
+        vi.advanceTimersByTime(INSPECT_DELAY_MS - 1)
+        expect(variables.inspectItemVariables).toHaveBeenCalledTimes(1)
+        vi.advanceTimersByTime(1)
+        expect(variables.inspectItemVariables).toHaveBeenCalledTimes(2)
+        expect(variables.inspectItemVariables).toHaveBeenLastCalledWith('ws', 'c1', { ...auth, bearer: { token: '{{team_token}}' } })
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('drops an answer for an auth draft that changed meanwhile or another workspace', async () => {
+      await store().open('c1')
+      await vi.waitFor(() => expect(store().items.c1?.inspection).toEqual(INSPECTION))
+      let answer: (inspection: VariableInspection) => void = () => undefined
+      vi.mocked(variables.inspectItemVariables).mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+      const pending = store().inspect('c1')
+      store().edit('c1', { auth: { ...emptyAuth(), type: 'none' } })
+      answer({ ...INSPECTION, references: [] })
+      await pending
+      expect(store().items.c1?.inspection).toEqual(INSPECTION)
+      const switched = store().inspect('c1')
+      useWorkspacesStore.setState({ activeLocalId: 'other' })
+      answer({ ...INSPECTION, references: [] })
+      await switched
+      expect(store().items.c1?.inspection).toEqual(INSPECTION)
+    })
+
+    it('refreshes every loaded item and suggests names for one', async () => {
+      vi.mocked(tree.getItemSettings).mockImplementation(async (_localId, itemId) => ({ ...billing, id: itemId }))
+      await store().open('c1')
+      await store().open('f1')
+      await vi.waitFor(() => expect(variables.inspectItemVariables).toHaveBeenCalledTimes(2))
+      store().refreshInspections()
+      await vi.waitFor(() => expect(variables.inspectItemVariables).toHaveBeenCalledTimes(4))
+      const suggestion = { name: 'team_token', scope: 'collection' as const, description: '', secret: false, dynamic: false }
+      vi.mocked(variables.suggestItemVariables).mockResolvedValue([suggestion])
+      expect(await store().suggest('f1', 'te')).toEqual([suggestion])
+      expect(variables.suggestItemVariables).toHaveBeenCalledWith('ws', 'f1', 'te')
+    })
   })
 })

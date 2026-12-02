@@ -1,26 +1,26 @@
 import { DIGEST_ALGORITHMS, type DigestAlgorithm, type DigestAuth, type DigestQop } from '@/platform/mappers/request'
+import type { AuthFieldVariables } from '@/features/auth/model'
 import styles from './AuthForm.module.css'
+import { AuthTextField } from './AuthTextField'
 
 interface DigestFormProps {
   digest: DigestAuth
+  variables?: AuthFieldVariables
   onChange: (digest: DigestAuth) => void
 }
 
 type DigestText = 'username' | 'password' | 'realm' | 'nonce' | 'opaque' | 'nonceCount' | 'clientNonce'
 
-export function DigestForm({ digest, onChange }: DigestFormProps) {
-  const text = (key: DigestText) => (event: { target: { value: string } }) => onChange({ ...digest, [key]: event.target.value })
+export function DigestForm({ digest, variables, onChange }: DigestFormProps) {
+  const text = (key: DigestText) => (value: string) => onChange({ ...digest, [key]: value })
+  const field = (label: string, key: DigestText, placeholder?: string) => (
+    <AuthTextField label={label} field={`auth.digest.${key}`} value={digest[key]} placeholder={placeholder} variables={variables} onChange={text(key)} />
+  )
   return (
     <div className={styles.form}>
       <div className={styles.row}>
-        <label className={styles.field}>
-          Username
-          <input name="digest-username" autoComplete="off" spellCheck={false} className={styles.input} value={digest.username} onChange={text('username')} />
-        </label>
-        <label className={styles.field}>
-          Password
-          <input name="digest-password" type="password" autoComplete="new-password" className={styles.input} value={digest.password} onChange={text('password')} />
-        </label>
+        {field('Username', 'username')}
+        <AuthTextField label="Password" field="auth.digest.password" value={digest.password} secret variables={variables} onChange={text('password')} />
       </div>
       <label className={styles.check}>
         <input type="checkbox" name="digest-disable-retry" checked={digest.disableRetryRequest} onChange={(event) => onChange({ ...digest, disableRetryRequest: event.target.checked })} />
@@ -30,14 +30,8 @@ export function DigestForm({ digest, onChange }: DigestFormProps) {
         <summary>Advanced</summary>
         <p className={styles.note}>These are filled from the server&apos;s challenge on the first send; type them only to answer on the first request.</p>
         <div className={styles.row}>
-          <label className={styles.field}>
-            Realm
-            <input name="digest-realm" autoComplete="off" spellCheck={false} className={styles.input} value={digest.realm} onChange={text('realm')} />
-          </label>
-          <label className={styles.field}>
-            Nonce
-            <input name="digest-nonce" autoComplete="off" spellCheck={false} className={styles.input} value={digest.nonce} onChange={text('nonce')} />
-          </label>
+          {field('Realm', 'realm')}
+          {field('Nonce', 'nonce')}
         </div>
         <div className={styles.row}>
           <label className={styles.field}>
@@ -60,19 +54,10 @@ export function DigestForm({ digest, onChange }: DigestFormProps) {
           </label>
         </div>
         <div className={styles.row}>
-          <label className={styles.field}>
-            Nonce count
-            <input name="digest-nonce-count" autoComplete="off" spellCheck={false} className={styles.input} value={digest.nonceCount} placeholder="00000001…" onChange={text('nonceCount')} />
-          </label>
-          <label className={styles.field}>
-            Client nonce
-            <input name="digest-client-nonce" autoComplete="off" spellCheck={false} className={styles.input} value={digest.clientNonce} placeholder="Random when empty…" onChange={text('clientNonce')} />
-          </label>
+          {field('Nonce count', 'nonceCount', '00000001…')}
+          {field('Client nonce', 'clientNonce', 'Random when empty…')}
         </div>
-        <label className={styles.field}>
-          Opaque
-          <input name="digest-opaque" autoComplete="off" spellCheck={false} className={styles.input} value={digest.opaque} onChange={text('opaque')} />
-        </label>
+        {field('Opaque', 'opaque')}
       </details>
     </div>
   )
