@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/brienze1/xenon/internal/domain/enums"
+	"github.com/brienze1/xenon/internal/domain/enums/authtype"
 	"github.com/brienze1/xenon/internal/domain/enums/digestalgorithm"
 	"github.com/brienze1/xenon/internal/domain/enums/digestqop"
 )
@@ -67,14 +68,15 @@ func (d DigestAuth) MapText(transform func(string) string) DigestAuth {
 }
 
 func (d DigestAuth) TextFields(prefix string) []TextField {
+	kind := authtype.Digest.String()
 	return []TextField{
-		NewTextField(fieldName(prefix, "digest", "username"), d.Username),
-		NewTextField(fieldName(prefix, "digest", "password"), d.Password),
-		NewTextField(fieldName(prefix, "digest", "realm"), d.Realm),
-		NewTextField(fieldName(prefix, "digest", "nonce"), d.Nonce),
-		NewTextField(fieldName(prefix, "digest", "nonceCount"), d.NonceCount),
-		NewTextField(fieldName(prefix, "digest", "clientNonce"), d.ClientNonce),
-		NewTextField(fieldName(prefix, "digest", "opaque"), d.Opaque),
+		NewTextField(fieldName(prefix, kind, "username"), d.Username),
+		NewTextField(fieldName(prefix, kind, "password"), d.Password),
+		NewTextField(fieldName(prefix, kind, "realm"), d.Realm),
+		NewTextField(fieldName(prefix, kind, "nonce"), d.Nonce),
+		NewTextField(fieldName(prefix, kind, "nonceCount"), d.NonceCount),
+		NewTextField(fieldName(prefix, kind, "clientNonce"), d.ClientNonce),
+		NewTextField(fieldName(prefix, kind, "opaque"), d.Opaque),
 	}
 }
 

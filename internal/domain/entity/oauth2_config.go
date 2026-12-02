@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/brienze1/xenon/internal/domain/enums"
+	"github.com/brienze1/xenon/internal/domain/enums/authtype"
 	"github.com/brienze1/xenon/internal/domain/enums/clientauthentication"
 	"github.com/brienze1/xenon/internal/domain/enums/oauth2grant"
 	"github.com/brienze1/xenon/internal/domain/enums/tokenplacement"
@@ -19,6 +20,9 @@ const (
 	postmanCallbackHost   = "oauth.pstmn.io"
 	schemeHttps           = "https"
 	schemeHttp            = "http"
+	loopbackHostname      = "localhost"
+	loopbackIPv4          = "127.0.0.1"
+	loopbackIPv6          = "::1"
 )
 
 type OAuth2Config struct {
@@ -154,26 +158,27 @@ func (o OAuth2Config) MapText(transform func(string) string) OAuth2Config {
 }
 
 func (o OAuth2Config) TextFields(prefix string) []TextField {
+	kind := authtype.OAuth2.String()
 	fields := []TextField{
-		NewTextField(fieldName(prefix, "oauth2", "authUrl"), o.AuthURL),
-		NewTextField(fieldName(prefix, "oauth2", "accessTokenUrl"), o.AccessTokenURL),
-		NewTextField(fieldName(prefix, "oauth2", "refreshTokenUrl"), o.RefreshTokenURL),
-		NewTextField(fieldName(prefix, "oauth2", "clientId"), o.ClientID),
-		NewTextField(fieldName(prefix, "oauth2", "clientSecret"), o.ClientSecret),
-		NewTextField(fieldName(prefix, "oauth2", "username"), o.Username),
-		NewTextField(fieldName(prefix, "oauth2", "password"), o.Password),
-		NewTextField(fieldName(prefix, "oauth2", "scope"), o.Scope),
-		NewTextField(fieldName(prefix, "oauth2", "tokenName"), o.TokenName),
-		NewTextField(fieldName(prefix, "oauth2", "redirectUri"), o.RedirectURI),
-		NewTextField(fieldName(prefix, "oauth2", "state"), o.State),
-		NewTextField(fieldName(prefix, "oauth2", "codeVerifier"), o.CodeVerifier),
-		NewTextField(fieldName(prefix, "oauth2", "headerPrefix"), o.HeaderPrefix),
-		NewTextField(fieldName(prefix, "oauth2", "audience"), o.Audience),
-		NewTextField(fieldName(prefix, "oauth2", "resource"), o.Resource),
+		NewTextField(fieldName(prefix, kind, "authUrl"), o.AuthURL),
+		NewTextField(fieldName(prefix, kind, "accessTokenUrl"), o.AccessTokenURL),
+		NewTextField(fieldName(prefix, kind, "refreshTokenUrl"), o.RefreshTokenURL),
+		NewTextField(fieldName(prefix, kind, "clientId"), o.ClientID),
+		NewTextField(fieldName(prefix, kind, "clientSecret"), o.ClientSecret),
+		NewTextField(fieldName(prefix, kind, "username"), o.Username),
+		NewTextField(fieldName(prefix, kind, "password"), o.Password),
+		NewTextField(fieldName(prefix, kind, "scope"), o.Scope),
+		NewTextField(fieldName(prefix, kind, "tokenName"), o.TokenName),
+		NewTextField(fieldName(prefix, kind, "redirectUri"), o.RedirectURI),
+		NewTextField(fieldName(prefix, kind, "state"), o.State),
+		NewTextField(fieldName(prefix, kind, "codeVerifier"), o.CodeVerifier),
+		NewTextField(fieldName(prefix, kind, "headerPrefix"), o.HeaderPrefix),
+		NewTextField(fieldName(prefix, kind, "audience"), o.Audience),
+		NewTextField(fieldName(prefix, kind, "resource"), o.Resource),
 	}
-	fields = append(fields, paramFields(fieldName(prefix, "oauth2", "authRequestParams"), o.AuthRequestParams)...)
-	fields = append(fields, paramFields(fieldName(prefix, "oauth2", "tokenRequestParams"), o.TokenRequestParams)...)
-	return append(fields, paramFields(fieldName(prefix, "oauth2", "refreshRequestParams"), o.RefreshRequestParams)...)
+	fields = append(fields, paramFields(fieldName(prefix, kind, "authRequestParams"), o.AuthRequestParams)...)
+	fields = append(fields, paramFields(fieldName(prefix, kind, "tokenRequestParams"), o.TokenRequestParams)...)
+	return append(fields, paramFields(fieldName(prefix, kind, "refreshRequestParams"), o.RefreshRequestParams)...)
 }
 
 func (o OAuth2Config) LogValue() any {
@@ -221,5 +226,5 @@ func isSafeBrowserUrl(raw string) bool {
 }
 
 func isLoopbackHost(host string) bool {
-	return strings.EqualFold(host, "localhost") || host == "127.0.0.1" || host == "::1"
+	return strings.EqualFold(host, loopbackHostname) || host == loopbackIPv4 || host == loopbackIPv6
 }

@@ -1,6 +1,10 @@
 package entity
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/brienze1/xenon/internal/domain/enums/authtype"
+)
 
 const (
 	defaultAwsRegion  = "us-east-1"
@@ -49,12 +53,13 @@ func (a AwsV4Auth) MapText(transform func(string) string) AwsV4Auth {
 }
 
 func (a AwsV4Auth) TextFields(prefix string) []TextField {
+	kind := authtype.AwsV4.String()
 	return []TextField{
-		NewTextField(fieldName(prefix, "awsv4", "accessKey"), a.AccessKey),
-		NewTextField(fieldName(prefix, "awsv4", "secretKey"), a.SecretKey),
-		NewTextField(fieldName(prefix, "awsv4", "sessionToken"), a.SessionToken),
-		NewTextField(fieldName(prefix, "awsv4", "region"), a.Region),
-		NewTextField(fieldName(prefix, "awsv4", "service"), a.Service),
+		NewTextField(fieldName(prefix, kind, "accessKey"), a.AccessKey),
+		NewTextField(fieldName(prefix, kind, "secretKey"), a.SecretKey),
+		NewTextField(fieldName(prefix, kind, "sessionToken"), a.SessionToken),
+		NewTextField(fieldName(prefix, kind, "region"), a.Region),
+		NewTextField(fieldName(prefix, kind, "service"), a.Service),
 	}
 }
 

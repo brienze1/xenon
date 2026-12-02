@@ -59,9 +59,9 @@ func (a Auth) OwnFields() []TextField {
 func (a Auth) TextFields(prefix string) []TextField {
 	switch a.Type {
 	case authtype.Bearer:
-		return []TextField{NewTextField(fieldName(prefix, "bearer", "token"), a.Bearer.Token)}
+		return []TextField{NewTextField(fieldName(prefix, authtype.Bearer.String(), "token"), a.Bearer.Token)}
 	case authtype.Basic:
-		return []TextField{NewTextField(fieldName(prefix, "basic", "username"), a.Basic.Username), NewTextField(fieldName(prefix, "basic", "password"), a.Basic.Password)}
+		return []TextField{NewTextField(fieldName(prefix, authtype.Basic.String(), "username"), a.Basic.Username), NewTextField(fieldName(prefix, authtype.Basic.String(), "password"), a.Basic.Password)}
 	case authtype.ApiKey:
 		return a.ApiKey.TextFields(prefix)
 	case authtype.OAuth2:
