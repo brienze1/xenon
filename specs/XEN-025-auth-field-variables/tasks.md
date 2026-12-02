@@ -157,8 +157,8 @@ Collection; `{{te` offers `team_token` (spec US3).
 
 - [x] T048 In `frontend/src/features/auth/components/AuthForm.module.css` drop `.input` from the `.input, .select` and `.input:focus-visible, .select:focus-visible` selectors (after US1/US2 every text input in `features/auth` is an editor styled by `.editor`, and `grep styles.input frontend/src/features/auth` returns nothing); `npx vitest run` and `npm run lint` in `frontend/` green
 - [x] T049 By-eye check per quickstart.md "By eye" steps 1–6 in the scratchpad Vite harness with Playwright WebKit; save before/after screenshots under `specs/XEN-025-auth-field-variables/screenshots/`
-- [ ] T050 Run `make bdd` (full suite), `go test ./...`, `cd frontend && npx vitest run`, then `make validate`; all green — the unchanged pre-existing auth and item-settings save tests lock FR-012 (no storage change)
-- [ ] T051 Run `/refactor-diff` until it reports clean
+- [x] T050 Run `make bdd` (full suite), `go test ./...`, `cd frontend && npx vitest run`, then `make validate`; all green — the unchanged pre-existing auth and item-settings save tests lock FR-012 (no storage change)
+- [x] T051 Run `/refactor-diff` until it reports clean
 
 ---
 
