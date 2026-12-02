@@ -67,7 +67,15 @@ func (d DigestAuth) MapText(transform func(string) string) DigestAuth {
 }
 
 func (d DigestAuth) TextFields(prefix string) []TextField {
-	return []TextField{NewTextField(fieldName(prefix, "digest", "username"), d.Username), NewTextField(fieldName(prefix, "digest", "password"), d.Password)}
+	return []TextField{
+		NewTextField(fieldName(prefix, "digest", "username"), d.Username),
+		NewTextField(fieldName(prefix, "digest", "password"), d.Password),
+		NewTextField(fieldName(prefix, "digest", "realm"), d.Realm),
+		NewTextField(fieldName(prefix, "digest", "nonce"), d.Nonce),
+		NewTextField(fieldName(prefix, "digest", "nonceCount"), d.NonceCount),
+		NewTextField(fieldName(prefix, "digest", "clientNonce"), d.ClientNonce),
+		NewTextField(fieldName(prefix, "digest", "opaque"), d.Opaque),
+	}
 }
 
 func (d DigestAuth) LogValue() any {

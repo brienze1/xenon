@@ -53,6 +53,8 @@ func (a AwsV4Auth) TextFields(prefix string) []TextField {
 		NewTextField(fieldName(prefix, "awsv4", "accessKey"), a.AccessKey),
 		NewTextField(fieldName(prefix, "awsv4", "secretKey"), a.SecretKey),
 		NewTextField(fieldName(prefix, "awsv4", "sessionToken"), a.SessionToken),
+		NewTextField(fieldName(prefix, "awsv4", "region"), a.Region),
+		NewTextField(fieldName(prefix, "awsv4", "service"), a.Service),
 	}
 }
 

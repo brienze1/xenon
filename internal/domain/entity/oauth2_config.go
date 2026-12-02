@@ -2,6 +2,7 @@ package entity
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/brienze1/xenon/internal/domain/enums"
@@ -153,7 +154,7 @@ func (o OAuth2Config) MapText(transform func(string) string) OAuth2Config {
 }
 
 func (o OAuth2Config) TextFields(prefix string) []TextField {
-	return []TextField{
+	fields := []TextField{
 		NewTextField(fieldName(prefix, "oauth2", "authUrl"), o.AuthURL),
 		NewTextField(fieldName(prefix, "oauth2", "accessTokenUrl"), o.AccessTokenURL),
 		NewTextField(fieldName(prefix, "oauth2", "refreshTokenUrl"), o.RefreshTokenURL),
@@ -162,7 +163,17 @@ func (o OAuth2Config) TextFields(prefix string) []TextField {
 		NewTextField(fieldName(prefix, "oauth2", "username"), o.Username),
 		NewTextField(fieldName(prefix, "oauth2", "password"), o.Password),
 		NewTextField(fieldName(prefix, "oauth2", "scope"), o.Scope),
+		NewTextField(fieldName(prefix, "oauth2", "tokenName"), o.TokenName),
+		NewTextField(fieldName(prefix, "oauth2", "redirectUri"), o.RedirectURI),
+		NewTextField(fieldName(prefix, "oauth2", "state"), o.State),
+		NewTextField(fieldName(prefix, "oauth2", "codeVerifier"), o.CodeVerifier),
+		NewTextField(fieldName(prefix, "oauth2", "headerPrefix"), o.HeaderPrefix),
+		NewTextField(fieldName(prefix, "oauth2", "audience"), o.Audience),
+		NewTextField(fieldName(prefix, "oauth2", "resource"), o.Resource),
 	}
+	fields = append(fields, paramFields(fieldName(prefix, "oauth2", "authRequestParams"), o.AuthRequestParams)...)
+	fields = append(fields, paramFields(fieldName(prefix, "oauth2", "tokenRequestParams"), o.TokenRequestParams)...)
+	return append(fields, paramFields(fieldName(prefix, "oauth2", "refreshRequestParams"), o.RefreshRequestParams)...)
 }
 
 func (o OAuth2Config) LogValue() any {
@@ -178,6 +189,15 @@ func mapParams(params []OAuth2Param, transform func(string) string) []OAuth2Para
 		mapped = append(mapped, param.MapText(transform))
 	}
 	return mapped
+}
+
+func paramFields(prefix string, params []OAuth2Param) []TextField {
+	fields := make([]TextField, 0, 2*len(params))
+	for index, param := range params {
+		position := strconv.Itoa(index)
+		fields = append(fields, NewTextField(fieldName(prefix, position, "key"), param.Key), NewTextField(fieldName(prefix, position, "value"), param.Value))
+	}
+	return fields
 }
 
 func isLoopbackCallback(raw string) bool {

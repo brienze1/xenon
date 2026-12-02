@@ -183,8 +183,25 @@ func TestOAuth2ConfigMapTextAndFields(t *testing.T) {
 		t.Fatal("enums are not text and nil params stay nil")
 	}
 	fields := config.TextFields("auth")
-	if len(fields) != 8 || fields[4].Name != "auth.oauth2.clientSecret" || fields[4].Text != "{{s}}" {
+	if len(fields) != 17 || fields[4].Name != "auth.oauth2.clientSecret" || fields[4].Text != "{{s}}" {
 		t.Fatalf("TextFields = %+v", fields)
+	}
+	appended := []string{"auth.oauth2.tokenName", "auth.oauth2.redirectUri", "auth.oauth2.state", "auth.oauth2.codeVerifier", "auth.oauth2.headerPrefix", "auth.oauth2.audience", "auth.oauth2.resource", "auth.oauth2.tokenRequestParams.0.key", "auth.oauth2.tokenRequestParams.0.value"}
+	for index, name := range appended {
+		if fields[8+index].Name != name {
+			t.Errorf("field %d = %q, want %q", 8+index, fields[8+index].Name, name)
+		}
+	}
+	if fields[16].Text != "v" {
+		t.Fatalf("a parameter row's value is inspected as written: %+v", fields[16])
+	}
+	config.AuthRequestParams = []OAuth2Param{{Key: "a", Value: "b"}}
+	config.RefreshRequestParams = []OAuth2Param{{Key: "c", Value: "d"}}
+	rows := config.TextFields("auth")[15:]
+	for index, name := range []string{"auth.oauth2.authRequestParams.0.key", "auth.oauth2.authRequestParams.0.value", "auth.oauth2.tokenRequestParams.0.key", "auth.oauth2.tokenRequestParams.0.value", "auth.oauth2.refreshRequestParams.0.key", "auth.oauth2.refreshRequestParams.0.value"} {
+		if rows[index].Name != name {
+			t.Errorf("row field %d = %q, want %q", index, rows[index].Name, name)
+		}
 	}
 	if log := config.LogValue().(map[string]any); log["hasClientSecret"] != true || log["clientSecret"] != nil {
 		t.Fatalf("LogValue = %v", log)
@@ -281,7 +298,7 @@ func TestAwsV4Auth(t *testing.T) {
 	if mapped != (AwsV4Auth{AccessKey: "A", SecretKey: "S", SessionToken: "T", Region: "R", Service: "V"}) {
 		t.Fatalf("MapText = %+v", mapped)
 	}
-	if fields := mapped.TextFields("auth"); len(fields) != 3 || fields[1].Name != "auth.awsv4.secretKey" {
+	if fields := mapped.TextFields("auth"); len(fields) != 5 || fields[1].Name != "auth.awsv4.secretKey" || fields[3].Name != "auth.awsv4.region" || fields[4].Name != "auth.awsv4.service" || fields[4].Text != "V" {
 		t.Fatalf("TextFields = %+v", fields)
 	}
 	if log := mapped.LogValue().(map[string]any); log["hasSecretKey"] != true || log["secretKey"] != nil || log["hasSessionToken"] != true {
@@ -318,7 +335,7 @@ func TestDigestAuthAndState(t *testing.T) {
 	if mapped != (DigestAuth{Username: "U", Password: "P", Realm: "R", Nonce: "N", Opaque: "O", NonceCount: "C", ClientNonce: "K"}) {
 		t.Fatalf("MapText = %+v", mapped)
 	}
-	if fields := mapped.TextFields("auth"); len(fields) != 2 || fields[1].Name != "auth.digest.password" {
+	if fields := mapped.TextFields("auth"); len(fields) != 7 || fields[1].Name != "auth.digest.password" || fields[2].Name != "auth.digest.realm" || fields[3].Name != "auth.digest.nonce" || fields[4].Name != "auth.digest.nonceCount" || fields[5].Name != "auth.digest.clientNonce" || fields[6].Name != "auth.digest.opaque" || fields[6].Text != "O" {
 		t.Fatalf("TextFields = %+v", fields)
 	}
 	if log := mapped.LogValue().(map[string]any); log["hasPassword"] != true || log["password"] != nil {

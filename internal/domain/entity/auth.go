@@ -5,6 +5,8 @@ import (
 	"github.com/brienze1/xenon/internal/domain/enums/authtype"
 )
 
+const authFieldPrefix = "auth"
+
 type Auth struct {
 	Unsupported AuthUnsupported
 	ApiKey      ApiKeyAuth
@@ -48,6 +50,10 @@ func (a Auth) MapText(transform func(string) string) Auth {
 	a.AwsV4 = a.AwsV4.MapText(transform)
 	a.Digest = a.Digest.MapText(transform)
 	return a
+}
+
+func (a Auth) OwnFields() []TextField {
+	return a.TextFields(authFieldPrefix)
 }
 
 func (a Auth) TextFields(prefix string) []TextField {
