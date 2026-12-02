@@ -14,7 +14,13 @@ var variableInspectControllerInstance adapter.VariableInspectController
 func GetVariableInspectController() adapter.VariableInspectController {
 	if variableInspectControllerInstance == nil {
 		variableInspectControllerOnce.Do(func() {
-			variableInspectControllerInstance = controller.NewVariableInspect(GetErrorHandler(), application.GetInspectVariablesService(), application.GetSuggestVariablesService())
+			variableInspectControllerInstance = controller.NewVariableInspect(
+				GetErrorHandler(),
+				application.GetInspectVariablesService(),
+				application.GetSuggestVariablesService(),
+				application.GetInspectItemVariablesService(),
+				application.GetSuggestItemVariablesService(),
+			)
 		})
 	}
 	return variableInspectControllerInstance

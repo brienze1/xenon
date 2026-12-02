@@ -1,18 +1,22 @@
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from 'react'
 import { useEnvironmentsStore } from '@/features/environments/store'
-import { useRequestBuilderStore } from '@/features/request-builder/store'
 import { useWorkspacesStore } from '@/features/workspaces/store'
 import type { AppError } from '@/platform/errors'
-import type { EditableScope, VariableUsage } from '@/platform/mappers/inspection'
+import type { EditableScope, VariableInspection, VariableUsage } from '@/platform/mappers/inspection'
 import { useFitHeight } from '@/shared/hooks/use-fit-height'
 import { withNextStep } from '@/shared/lib/next-step'
 import { NoTranslateText } from '@/shared/ui/no-translate/NoTranslateText'
 import styles from './VariableCard.module.css'
 
 interface VariableCardProps {
-  tabId: string
   name: string
   close: () => void
+  /** The inspection of the fields the card was opened from (a request tab's, or a collection/folder's auth). */
+  inspection: VariableInspection | null
+  /** Inspects those fields again after the variable changed. */
+  onChanged: () => Promise<void>
+  /** Offers "Variables in request →" (the side panel lists a request's variables only). */
+  showRequestLink: boolean
 }
 
 interface Target {
@@ -67,8 +71,8 @@ function Failure({ error }: { error: AppError }) {
  * The hover card of a `{{variable}}`, like Postman's: a defined one shows its current value to edit in place and where
  * it comes from; an undefined one takes a value and the scope to add it to.
  */
-export function VariableCard({ tabId, name, close }: VariableCardProps) {
-  const usage = useRequestBuilderStore((state) => state.tabs[tabId]?.inspection?.variables.find((variable) => variable.name === name))
+export function VariableCard({ name, close, inspection, onChanged, showRequestLink }: VariableCardProps) {
+  const usage = inspection?.variables.find((variable) => variable.name === name)
   const headingId = useId()
   const defined = usage !== undefined && usage.status !== 'unresolved' && isEditableScope(usage.scope)
   return (
@@ -82,21 +86,33 @@ export function VariableCard({ tabId, name, close }: VariableCardProps) {
           </>
         )}
       </p>
-      {defined ? <DefinedVariable key={`${usage.scope}:${usage.displayValue}`} tabId={tabId} usage={usage} close={close} /> : <NewVariable tabId={tabId} name={name} />}
+      {defined ? (
+        <DefinedVariable
+          key={`${usage.scope}:${usage.displayValue}`}
+          table={inspection?.scopes[usage.scope as EditableScope]}
+          usage={usage}
+          close={close}
+          onChanged={onChanged}
+          showRequestLink={showRequestLink}
+        />
+      ) : (
+        <NewVariable scopes={inspection?.scopes} name={name} onChanged={onChanged} />
+      )}
     </section>
   )
 }
 
 interface DefinedVariableProps {
-  tabId: string
+  /** The table the variable comes from, if the fields can edit it. */
+  table: string | undefined
   usage: VariableUsage
   close: () => void
+  onChanged: () => Promise<void>
+  showRequestLink: boolean
 }
 
 /** The current value (this machine's, never written to the workspace files), saved on Enter or when focus leaves. */
-function DefinedVariable({ tabId, usage, close }: DefinedVariableProps) {
-  const table = useRequestBuilderStore((state) => (isEditableScope(usage.scope) ? state.tabs[tabId]?.inspection?.scopes[usage.scope] : undefined))
-  const inspect = useRequestBuilderStore((state) => state.inspect)
+function DefinedVariable({ table, usage, close, onChanged, showRequestLink }: DefinedVariableProps) {
   const setCurrentValue = useEnvironmentsStore((state) => state.setCurrentValue)
   const openPassphrase = useEnvironmentsStore((state) => state.openPassphrase)
   const environmentName = useEnvironmentName()
@@ -122,10 +138,10 @@ function DefinedVariable({ tabId, usage, close }: DefinedVariableProps) {
     () => () => {
       const pending = unsaved.current
       if (pending.table !== undefined && pending.draft !== committed.current && !(usage.secret && pending.draft === '')) {
-        void setCurrentValue(pending.table, usage.name, pending.draft).then((error) => (error === null ? inspect(tabId) : undefined))
+        void setCurrentValue(pending.table, usage.name, pending.draft).then((error) => (error === null ? onChanged() : undefined))
       }
     },
-    [inspect, setCurrentValue, tabId, usage.name, usage.secret],
+    [onChanged, setCurrentValue, usage.name, usage.secret],
   )
 
   function save() {
@@ -138,7 +154,7 @@ function DefinedVariable({ tabId, usage, close }: DefinedVariableProps) {
       const error = await setCurrentValue(table, usage.name, value)
       setFailure(error)
       if (error === null) {
-        await inspect(tabId)
+        await onChanged()
       } else {
         committed.current = shown
       }
@@ -184,23 +200,24 @@ function DefinedVariable({ tabId, usage, close }: DefinedVariableProps) {
           </span>
           <span translate="no">{scopeName(target, environmentName)}</span>
         </span>
-        <button type="button" className={styles.link} onClick={() => showVariablesInRequest(close)}>
-          Variables in request →
-        </button>
+        {showRequestLink ? (
+          <button type="button" className={styles.link} onClick={() => showVariablesInRequest(close)}>
+            Variables in request →
+          </button>
+        ) : null}
       </div>
     </>
   )
 }
 
 interface NewVariableProps {
-  tabId: string
+  scopes: VariableInspection['scopes'] | undefined
   name: string
+  onChanged: () => Promise<void>
 }
 
 /** A value and the scopes it can be added to; once added the card turns into the defined variable's. */
-function NewVariable({ tabId, name }: NewVariableProps) {
-  const scopes = useRequestBuilderStore((state) => state.tabs[tabId]?.inspection?.scopes)
-  const inspect = useRequestBuilderStore((state) => state.inspect)
+function NewVariable({ scopes, name, onChanged }: NewVariableProps) {
   const addVariable = useEnvironmentsStore((state) => state.addVariable)
   const environmentName = useEnvironmentName()
   const [value, setValue] = useState('')
@@ -218,7 +235,7 @@ function NewVariable({ tabId, name }: NewVariableProps) {
       const error = await addVariable(table, name, value, false)
       setFailure(error)
       if (error === null) {
-        await inspect(tabId)
+        await onChanged()
       }
     })
   }

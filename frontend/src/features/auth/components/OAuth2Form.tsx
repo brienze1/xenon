@@ -1,23 +1,17 @@
 import { isLegacyGrant, usesBrowser, type OAuth2Auth, type OAuth2Grant } from '@/platform/mappers/request'
 import { Banner } from '@/shared/ui/banner/Banner'
 import { Button } from '@/shared/ui/button/Button'
+import type { AuthFieldVariables } from '@/features/auth/model'
 import styles from './AuthForm.module.css'
+import { AuthTextField } from './AuthTextField'
 import { OAuth2Params } from './OAuth2Params'
 import { TokenPanel } from './TokenPanel'
 
 interface OAuth2FormProps {
   oauth2: OAuth2Auth
   ownerId: string
+  variables?: AuthFieldVariables
   onChange: (oauth2: OAuth2Auth) => void
-}
-
-interface TextFieldProps {
-  label: string
-  name: string
-  value: string
-  placeholder?: string
-  secret?: boolean
-  onChange: (value: string) => void
 }
 
 const GRANT_LABELS: Record<OAuth2Grant, string> = {
@@ -30,25 +24,7 @@ const GRANT_LABELS: Record<OAuth2Grant, string> = {
 
 const GRANTS = Object.keys(GRANT_LABELS) as OAuth2Grant[]
 
-function TextField({ label, name, value, placeholder, secret = false, onChange }: TextFieldProps) {
-  return (
-    <label className={styles.field}>
-      {label}
-      <input
-        name={name}
-        type={secret ? 'password' : 'text'}
-        autoComplete={secret ? 'new-password' : 'off'}
-        spellCheck={false}
-        className={styles.input}
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </label>
-  )
-}
-
-export function OAuth2Form({ oauth2, ownerId, onChange }: OAuth2FormProps) {
+export function OAuth2Form({ oauth2, ownerId, variables, onChange }: OAuth2FormProps) {
   const set = <K extends keyof OAuth2Auth>(key: K) => (value: OAuth2Auth[K]) => onChange({ ...oauth2, [key]: value })
   const grant = oauth2.grantType
   const browser = usesBrowser(grant)
@@ -84,27 +60,27 @@ export function OAuth2Form({ oauth2, ownerId, onChange }: OAuth2FormProps) {
           ))}
         </select>
       </label>
-      <TextField label="Token name" name="oauth2-token-name" value={oauth2.tokenName} onChange={set('tokenName')} />
+      <AuthTextField label="Token name" field="auth.oauth2.tokenName" value={oauth2.tokenName} variables={variables} onChange={set('tokenName')} />
       {browser ? (
         <>
-          <TextField label="Callback URL" name="oauth2-callback" value={oauth2.redirectUri} placeholder="http://127.0.0.1:53682/callback…" onChange={set('redirectUri')} />
+          <AuthTextField label="Callback URL" field="auth.oauth2.redirectUri" value={oauth2.redirectUri} variables={variables} placeholder="http://127.0.0.1:53682/callback…" onChange={set('redirectUri')} />
           <p className={styles.note}>
             The provider must allow this loopback address; <span translate="no">Xenon</span> catches the redirect there after you sign in in your browser.
           </p>
-          <TextField label="Auth URL" name="oauth2-auth-url" value={oauth2.authUrl} placeholder="https://…/authorize" onChange={set('authUrl')} />
+          <AuthTextField label="Auth URL" field="auth.oauth2.authUrl" value={oauth2.authUrl} variables={variables} placeholder="https://…/authorize" onChange={set('authUrl')} />
         </>
       ) : null}
       {grant === 'implicit' ? null : (
-        <TextField label="Access token URL" name="oauth2-token-url" value={oauth2.accessTokenUrl} placeholder="https://…/token" onChange={set('accessTokenUrl')} />
+        <AuthTextField label="Access token URL" field="auth.oauth2.accessTokenUrl" value={oauth2.accessTokenUrl} variables={variables} placeholder="https://…/token" onChange={set('accessTokenUrl')} />
       )}
       <div className={styles.row}>
-        <TextField label="Client ID" name="oauth2-client-id" value={oauth2.clientId} onChange={set('clientId')} />
-        <TextField label="Client secret" name="oauth2-client-secret" value={oauth2.clientSecret} placeholder="{{client_secret}}…" secret onChange={set('clientSecret')} />
+        <AuthTextField label="Client ID" field="auth.oauth2.clientId" value={oauth2.clientId} variables={variables} onChange={set('clientId')} />
+        <AuthTextField label="Client secret" field="auth.oauth2.clientSecret" value={oauth2.clientSecret} variables={variables} placeholder="{{client_secret}}…" secret onChange={set('clientSecret')} />
       </div>
       {grant === 'password_credentials' ? (
         <div className={styles.row}>
-          <TextField label="Username" name="oauth2-username" value={oauth2.username} onChange={set('username')} />
-          <TextField label="Password" name="oauth2-password" value={oauth2.password} secret onChange={set('password')} />
+          <AuthTextField label="Username" field="auth.oauth2.username" value={oauth2.username} variables={variables} onChange={set('username')} />
+          <AuthTextField label="Password" field="auth.oauth2.password" value={oauth2.password} variables={variables} secret onChange={set('password')} />
         </div>
       ) : null}
       {pkce ? (
@@ -116,12 +92,12 @@ export function OAuth2Form({ oauth2, ownerId, onChange }: OAuth2FormProps) {
               <option value="plain">Plain</option>
             </select>
           </label>
-          <TextField label="Code verifier" name="oauth2-verifier" value={oauth2.codeVerifier} placeholder="Generated when empty…" onChange={set('codeVerifier')} />
+          <AuthTextField label="Code verifier" field="auth.oauth2.codeVerifier" value={oauth2.codeVerifier} variables={variables} placeholder="Generated when empty…" onChange={set('codeVerifier')} />
         </div>
       ) : null}
       <div className={styles.row}>
-        <TextField label="Scope" name="oauth2-scope" value={oauth2.scope} placeholder="openid profile…" onChange={set('scope')} />
-        {browser ? <TextField label="State" name="oauth2-state" value={oauth2.state} placeholder="Random when empty…" onChange={set('state')} /> : null}
+        <AuthTextField label="Scope" field="auth.oauth2.scope" value={oauth2.scope} variables={variables} placeholder="openid profile…" onChange={set('scope')} />
+        {browser ? <AuthTextField label="State" field="auth.oauth2.state" value={oauth2.state} variables={variables} placeholder="Random when empty…" onChange={set('state')} /> : null}
       </div>
       <label className={styles.field}>
         Client authentication
@@ -143,7 +119,7 @@ export function OAuth2Form({ oauth2, ownerId, onChange }: OAuth2FormProps) {
             <option value="queryParams">Request URL</option>
           </select>
         </label>
-        {oauth2.addTokenTo === 'header' ? <TextField label="Header prefix" name="oauth2-header-prefix" value={oauth2.headerPrefix} onChange={set('headerPrefix')} /> : null}
+        {oauth2.addTokenTo === 'header' ? <AuthTextField label="Header prefix" field="auth.oauth2.headerPrefix" value={oauth2.headerPrefix} variables={variables} onChange={set('headerPrefix')} /> : null}
       </div>
       <label className={styles.check}>
         <input type="checkbox" name="oauth2-auto-refresh" checked={oauth2.autoRefresh} onChange={(event) => set('autoRefresh')(event.target.checked)} />
@@ -151,16 +127,16 @@ export function OAuth2Form({ oauth2, ownerId, onChange }: OAuth2FormProps) {
       </label>
       <details className={styles.advanced}>
         <summary>Advanced</summary>
-        <TextField label="Refresh token URL" name="oauth2-refresh-url" value={oauth2.refreshTokenUrl} placeholder="Access token URL when empty…" onChange={set('refreshTokenUrl')} />
+        <AuthTextField label="Refresh token URL" field="auth.oauth2.refreshTokenUrl" value={oauth2.refreshTokenUrl} variables={variables} placeholder="Access token URL when empty…" onChange={set('refreshTokenUrl')} />
         <div className={styles.row}>
-          <TextField label="Audience" name="oauth2-audience" value={oauth2.audience} onChange={set('audience')} />
-          <TextField label="Resource" name="oauth2-resource" value={oauth2.resource} onChange={set('resource')} />
+          <AuthTextField label="Audience" field="auth.oauth2.audience" value={oauth2.audience} variables={variables} onChange={set('audience')} />
+          <AuthTextField label="Resource" field="auth.oauth2.resource" value={oauth2.resource} variables={variables} onChange={set('resource')} />
         </div>
         {browser ? (
-          <OAuth2Params label="Auth request" name="oauth2-auth-params" params={oauth2.authRequestParams} targets={['request_url']} onChange={set('authRequestParams')} />
+          <OAuth2Params label="Auth request" list="authRequestParams" params={oauth2.authRequestParams} variables={variables} targets={['request_url']} onChange={set('authRequestParams')} />
         ) : null}
-        <OAuth2Params label="Token request" name="oauth2-token-params" params={oauth2.tokenRequestParams} targets={['request_body', 'request_url', 'request_header']} onChange={set('tokenRequestParams')} />
-        <OAuth2Params label="Refresh request" name="oauth2-refresh-params" params={oauth2.refreshRequestParams} targets={['request_body', 'request_url', 'request_header']} onChange={set('refreshRequestParams')} />
+        <OAuth2Params label="Token request" list="tokenRequestParams" params={oauth2.tokenRequestParams} variables={variables} targets={['request_body', 'request_url', 'request_header']} onChange={set('tokenRequestParams')} />
+        <OAuth2Params label="Refresh request" list="refreshRequestParams" params={oauth2.refreshRequestParams} variables={variables} targets={['request_body', 'request_url', 'request_header']} onChange={set('refreshRequestParams')} />
       </details>
     </div>
   )

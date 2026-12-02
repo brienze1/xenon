@@ -85,6 +85,7 @@ export function bootstrap(): () => void {
       useEnvironmentsStore.getState().handleVariablesChanged(event)
       if (event.localId === useWorkspacesStore.getState().activeLocalId) {
         useRequestBuilderStore.getState().refreshInspections()
+        useItemSettingsStore.getState().refreshInspections()
       }
     }),
     onHistoryChanged((localId) => {
@@ -116,10 +117,12 @@ export function bootstrap(): () => void {
     onVaultStatusChanged((status) => {
       useEnvironmentsStore.getState().applyVaultStatus(status)
       useRequestBuilderStore.getState().refreshInspections()
+      useItemSettingsStore.getState().refreshInspections()
     }),
     useEnvironmentsStore.subscribe((state, previous) => {
       if (state.activeId !== previous.activeId) {
         useRequestBuilderStore.getState().refreshInspections()
+        useItemSettingsStore.getState().refreshInspections()
       }
       if (state.environments !== previous.environments && state.status === 'ready' && state.error === null) {
         useTabsStore.getState().handleEnvironmentsChanged(state.environments.map((environment) => environment.id))

@@ -1,4 +1,5 @@
 import type { AppError } from '@/platform/errors'
+import type { VariableInspection } from '@/platform/mappers/inspection'
 import type { ItemSettings } from '@/platform/mappers/tree'
 
 /** The inner tabs of a collection or folder tab; `variables` exists for collections only, `runner` is last. */
@@ -26,6 +27,8 @@ export interface ItemEntry {
   /** The settings changed on disk while this tab had unsaved edits. */
   stale: boolean
   section: ItemSection
+  /** The `{{variables}}` of the auth draft, as last inspected; null until the first answer. */
+  inspection: VariableInspection | null
 }
 
 /** What the app's scripts editor edits inside a collection or folder tab. */

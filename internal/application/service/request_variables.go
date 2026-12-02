@@ -41,6 +41,18 @@ func (r requestVariables) loadIn(ctx context.Context, localId, root, requestId, 
 	return r.loadChainIn(ctx, localId, root, ancestors, environmentId)
 }
 
+func (r requestVariables) loadItem(ctx context.Context, localId, root, itemId string) (*requestScopes, error) {
+	ancestors, err := r.findTreeItem.FindAncestors(ctx, root, itemId)
+	if err != nil {
+		return nil, err
+	}
+	container, err := r.findTreeItem.FindContainer(ctx, root, itemId)
+	if err != nil {
+		return nil, err
+	}
+	return r.loadChain(ctx, localId, root, append(ancestors, *container))
+}
+
 func (r requestVariables) loadChain(ctx context.Context, localId, root string, ancestors []entity.Collection) (*requestScopes, error) {
 	return r.loadChainIn(ctx, localId, root, ancestors, "")
 }

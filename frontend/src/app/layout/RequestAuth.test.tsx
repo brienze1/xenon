@@ -47,6 +47,26 @@ describe('auth composition', () => {
     await vi.waitFor(() => expect(oauth.getToken).toHaveBeenCalledWith('ws', 'r1:a1'))
   })
 
+  it('highlights the variables of the request auth from the tab inspection', async () => {
+    useRequestBuilderStore.getState().loadDraft('tab-9', { ...emptyDraft(), id: 'r1', auth: { ...emptyAuth(), type: 'bearer', bearer: { token: '{{token}}' } } }, 'rev-1', false)
+    useRequestBuilderStore.setState((state) => ({
+      tabs: {
+        ...state.tabs,
+        'tab-9': {
+          ...state.tabs['tab-9']!,
+          inspection: {
+            references: [{ field: 'auth.bearer.token', name: 'token', start: 0, end: 9, status: 'unresolved', scope: 'none', displayValue: '', secret: false }],
+            variables: [],
+            scopes: {},
+          },
+        },
+      },
+    }))
+    render(<RequestAuth tabId="tab-9" />)
+    const token = screen.getByRole('textbox', { name: 'Token' })
+    await vi.waitFor(() => expect(token.querySelector('[data-tone="danger"]')).toHaveTextContent('{{token}}'))
+  })
+
   it('edits a collection auth owned by the collection', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

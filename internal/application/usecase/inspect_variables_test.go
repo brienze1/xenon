@@ -97,6 +97,15 @@ func TestInspectCountsJavaScriptOffsets(t *testing.T) {
 	expectDescribed(t, inspection, `url 3-11 user resolved globals "luis"`, `url 12-20 user resolved globals "luis"`)
 }
 
+func TestInspectAuthReportsTheActiveTypeOnly(t *testing.T) {
+	auth := entity.Auth{Type: authtype.Digest, Bearer: entity.AuthBearer{Token: "{{user}}"}, Digest: entity.DigestAuth{Realm: "é{{user}}", Password: "{{api_key}}"}}
+	inspection := InspectAuthVariables(auth, inspectionContext(false), nil)
+	expectDescribed(t, inspection, `auth.digest.password 0-11 api_key resolved environment "•••••"`, `auth.digest.realm 1-9 user resolved globals "luis"`)
+	if len(inspection.Variables) != 2 || len(inspection.Scopes) != 2 {
+		t.Fatalf("variables %d, scopes %d", len(inspection.Variables), len(inspection.Scopes))
+	}
+}
+
 func TestInspectWalksActiveAuthAndBodyModes(t *testing.T) {
 	request := entity.NewRequest("", "r")
 	request.PathVariables = []entity.PathVariable{{Key: "id", Value: "{{user}}"}}

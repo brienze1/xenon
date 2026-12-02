@@ -138,7 +138,7 @@ func (r Request) TextFields() []TextField {
 		fields = append(fields, NewTextField(fieldName("path_variables", strconv.Itoa(index), "value"), variable.Value))
 	}
 	fields = append(fields, keyValueFields("headers", r.Headers)...)
-	fields = append(fields, r.Auth.TextFields("auth")...)
+	fields = append(fields, r.Auth.OwnFields()...)
 	return append(fields, r.Body.TextFields("body")...)
 }
 

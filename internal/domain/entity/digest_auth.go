@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/brienze1/xenon/internal/domain/enums"
+	"github.com/brienze1/xenon/internal/domain/enums/authtype"
 	"github.com/brienze1/xenon/internal/domain/enums/digestalgorithm"
 	"github.com/brienze1/xenon/internal/domain/enums/digestqop"
 )
@@ -67,7 +68,16 @@ func (d DigestAuth) MapText(transform func(string) string) DigestAuth {
 }
 
 func (d DigestAuth) TextFields(prefix string) []TextField {
-	return []TextField{NewTextField(fieldName(prefix, "digest", "username"), d.Username), NewTextField(fieldName(prefix, "digest", "password"), d.Password)}
+	kind := authtype.Digest.String()
+	return []TextField{
+		NewTextField(fieldName(prefix, kind, "username"), d.Username),
+		NewTextField(fieldName(prefix, kind, "password"), d.Password),
+		NewTextField(fieldName(prefix, kind, "realm"), d.Realm),
+		NewTextField(fieldName(prefix, kind, "nonce"), d.Nonce),
+		NewTextField(fieldName(prefix, kind, "nonceCount"), d.NonceCount),
+		NewTextField(fieldName(prefix, kind, "clientNonce"), d.ClientNonce),
+		NewTextField(fieldName(prefix, kind, "opaque"), d.Opaque),
+	}
 }
 
 func (d DigestAuth) LogValue() any {

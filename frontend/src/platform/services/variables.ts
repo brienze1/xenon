@@ -1,7 +1,7 @@
 import * as VariableService from '../../../bindings/github.com/brienze1/xenon/internal/infra/server/binding/variableservice'
 import { AppError, toAppError } from '../errors'
 import { toVariableInspection, toVariableSuggestion, type VariableInspection, type VariableSuggestion } from '../mappers/inspection'
-import { toRequestDto, type RequestDraft } from '../mappers/request'
+import { toAuthDto, toRequestDto, type RequestAuth, type RequestDraft } from '../mappers/request'
 import {
   toVariableEditDto,
   toVariableRow,
@@ -84,6 +84,16 @@ export function inspectVariables(localId: string, draft: RequestDraft): Promise<
 /** Names for `{{` autocomplete; `requestId` (may be empty) adds its collection's variables. */
 export function suggestVariables(localId: string, requestId: string, prefix: string): Promise<VariableSuggestion[]> {
   return call(async () => ((await VariableService.Suggest({ local_id: localId, request_id: requestId, prefix })) ?? []).map(toVariableSuggestion))
+}
+
+/** Every `{{name}}` of a collection or folder's (draft) auth, resolved against that item and the collections above it. */
+export function inspectItemVariables(localId: string, itemId: string, auth: RequestAuth): Promise<VariableInspection> {
+  return call(async () => toVariableInspection(await VariableService.InspectItem({ local_id: localId, item_id: itemId, auth: toAuthDto(auth) })))
+}
+
+/** Names for `{{` autocomplete in a collection or folder's auth. */
+export function suggestItemVariables(localId: string, itemId: string, prefix: string): Promise<VariableSuggestion[]> {
+  return call(async () => ((await VariableService.SuggestItem({ local_id: localId, item_id: itemId, prefix })) ?? []).map(toVariableSuggestion))
 }
 
 /** Creates a variable in a table; a secret's value goes to the vault. */

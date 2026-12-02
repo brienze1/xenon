@@ -1,9 +1,12 @@
 import { create } from 'zustand'
+import { INSPECT_DELAY_MS } from '@/features/request-builder/store'
 import { useWorkspacesStore } from '@/features/workspaces/store'
 import { AppError, toAppError } from '@/platform/errors'
+import type { VariableSuggestion } from '@/platform/mappers/inspection'
 import type { ItemSettings } from '@/platform/mappers/tree'
 import { formatBulk, parseBulk } from '@/platform/services/requests'
 import { getItemSettings, saveItemSettings } from '@/platform/services/tree'
+import { inspectItemVariables, suggestItemVariables } from '@/platform/services/variables'
 import type { Result } from '@/shared/types/result'
 import { sameSettings } from './lib/same-settings'
 import type { ItemEntry, ItemFailure, ItemSection } from './model'
@@ -34,6 +37,12 @@ interface ItemSettingsState {
   discard: (itemId: string) => void
   /** Edits the name draft; whether it is pending is derived from the saved name, so it does not mark the settings dirty. */
   editName: (itemId: string, name: string) => void
+  /** Inspects the `{{variables}}` of the item's auth draft for highlighting; a stale answer is dropped. */
+  inspect: (itemId: string) => Promise<void>
+  /** Inspects every loaded item again (environment, variables or vault changed). */
+  refreshInspections: () => void
+  /** Names for `{{` autocomplete in the item's auth. */
+  suggest: (itemId: string, prefix: string) => Promise<VariableSuggestion[]>
   /** Stops tracking an item (its tab closed). */
   drop: (itemId: string) => void
   reset: () => void
@@ -58,7 +67,26 @@ function activeLocalId(): string | null {
 }
 
 function loadingEntry(): ItemEntry {
-  return { status: 'loading', loadError: null, base: null, draft: null, bulkText: null, dirty: false, saving: false, failure: null, stale: false, section: 'overview' }
+  return {
+    status: 'loading',
+    loadError: null,
+    base: null,
+    draft: null,
+    bulkText: null,
+    dirty: false,
+    saving: false,
+    failure: null,
+    stale: false,
+    section: 'overview',
+    inspection: null,
+  }
+}
+
+const inspectTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function cancelInspect(itemId: string) {
+  clearTimeout(inspectTimers.get(itemId))
+  inspectTimers.delete(itemId)
 }
 
 export const useItemSettingsStore = create<ItemSettingsState>()((set, get) => {
@@ -132,13 +160,26 @@ export const useItemSettingsStore = create<ItemSettingsState>()((set, get) => {
         return
       }
       patch(itemId, (entry) => applyLoaded(entry, loaded.value))
+      void get().inspect(itemId)
     },
 
     refreshAll: async () => {
       await Promise.all(Object.keys(get().items).map((itemId) => get().load(itemId)))
     },
 
-    edit: (itemId, update) => patch(itemId, (entry) => (entry.draft ? { draft: { ...entry.draft, ...update }, dirty: true } : {})),
+    edit: (itemId, update) => {
+      patch(itemId, (entry) => (entry.draft ? { draft: { ...entry.draft, ...update }, dirty: true } : {}))
+      if (update.auth !== undefined) {
+        cancelInspect(itemId)
+        inspectTimers.set(
+          itemId,
+          setTimeout(() => {
+            inspectTimers.delete(itemId)
+            void get().inspect(itemId)
+          }, INSPECT_DELAY_MS),
+        )
+      }
+    },
 
     setSection: (itemId, section) => {
       if (get().items[itemId]) {
@@ -202,8 +243,44 @@ export const useItemSettingsStore = create<ItemSettingsState>()((set, get) => {
 
     editName: (itemId, name) => patch(itemId, (entry) => (entry.draft ? { draft: { ...entry.draft, name } } : {})),
 
+    inspect: async (itemId) => {
+      const localId = activeLocalId()
+      const auth = get().items[itemId]?.draft?.auth
+      if (localId === null || auth === undefined) {
+        return
+      }
+      try {
+        const inspection = await inspectItemVariables(localId, itemId, auth)
+        if (get().items[itemId]?.draft?.auth === auth && activeLocalId() === localId) {
+          patch(itemId, { inspection })
+        }
+      } catch {
+        // Highlighting is a hint: without an answer the fields keep the last decorations.
+        return
+      }
+    },
+
+    refreshInspections: () => {
+      for (const itemId of Object.keys(get().items)) {
+        void get().inspect(itemId)
+      }
+    },
+
+    suggest: async (itemId, prefix) => {
+      const localId = activeLocalId()
+      if (localId === null) {
+        return []
+      }
+      try {
+        return await suggestItemVariables(localId, itemId, prefix)
+      } catch {
+        return []
+      }
+    },
+
     drop: (itemId) =>
       set((state) => {
+        cancelInspect(itemId)
         if (!state.items[itemId]) {
           return state
         }
@@ -212,6 +289,11 @@ export const useItemSettingsStore = create<ItemSettingsState>()((set, get) => {
         return { items }
       }),
 
-    reset: () => set({ items: {} }),
+    reset: () => {
+      for (const itemId of inspectTimers.keys()) {
+        cancelInspect(itemId)
+      }
+      set({ items: {} })
+    },
   }
 })

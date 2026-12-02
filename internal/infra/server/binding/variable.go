@@ -47,3 +47,11 @@ func (v *VariableService) Inspect(ctx context.Context, request dto.InspectVariab
 func (v *VariableService) Suggest(ctx context.Context, request dto.SuggestVariables) (dto.VariableSuggestionList, error) {
 	return v.inspect.Suggest(ctx, request)
 }
+
+func (v *VariableService) InspectItem(ctx context.Context, request dto.InspectItemVariables) (*dto.VariableInspection, error) {
+	return v.inspect.InspectItem(ctx, request)
+}
+
+func (v *VariableService) SuggestItem(ctx context.Context, request dto.SuggestItemVariables) (dto.VariableSuggestionList, error) {
+	return v.inspect.SuggestItem(ctx, request)
+}
