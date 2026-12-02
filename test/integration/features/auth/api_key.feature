@@ -183,3 +183,70 @@ Feature: API key auth
       { "local_id": "{{Acme.local_id}}", "id": "01JF0000000000000000000003" }
       """
     Then the response should contain the field "auth.apikey.in" equal to "query"
+
+  @xen_025 @header @variables
+  Scenario: Environment variables in the key and value are resolved into the header
+    Given the workspace file "acme/environments/dev.yaml" contains
+      """
+      xenon: 1
+      kind: environment
+      id: 01JF0000000000000000000010
+      name: dev
+      variables:
+        - key: api_key_name
+          value: X-Api-Key
+          enabled: true
+          description: ""
+        - key: api_key
+          value: k3y
+          enabled: true
+          description: ""
+      """
+    And I call "EnvironmentService.SetActive" with
+      """
+      { "local_id": "{{Acme.local_id}}", "id": "01JF0000000000000000000010" }
+      """
+    When I call "RequestService.Send" with
+      """
+      {
+        "local_id": "{{Acme.local_id}}",
+        "tab_id": "tab-1",
+        "request": { "method": "GET", "url": "{{api}}/things", "auth": { "type": "apikey", "apikey": { "key": "{{api_key_name}}", "value": "{{api_key}}", "in": "header" } } }
+      }
+      """
+    Then the call should succeed
+    And the 1 "GET" request to "/things" should have the header "X-Api-Key" equal to "k3y"
+
+  @xen_025 @query @variables
+  Scenario: Environment variables in the key and value are resolved into the query
+    Given the workspace file "acme/environments/dev.yaml" contains
+      """
+      xenon: 1
+      kind: environment
+      id: 01JF0000000000000000000010
+      name: dev
+      variables:
+        - key: api_key_name
+          value: X-Api-Key
+          enabled: true
+          description: ""
+        - key: api_key
+          value: k3y
+          enabled: true
+          description: ""
+      """
+    And I call "EnvironmentService.SetActive" with
+      """
+      { "local_id": "{{Acme.local_id}}", "id": "01JF0000000000000000000010" }
+      """
+    When I call "RequestService.Send" with
+      """
+      {
+        "local_id": "{{Acme.local_id}}",
+        "tab_id": "tab-1",
+        "request": { "method": "GET", "url": "{{api}}/things", "auth": { "type": "apikey", "apikey": { "key": "{{api_key_name}}", "value": "{{api_key}}", "in": "query" } } }
+      }
+      """
+    Then the call should succeed
+    And the 1 "GET" request to "/things" should have the raw query "X-Api-Key=k3y"
+    And the 1 "GET" request to "/things" should not have the header "X-Api-Key"
