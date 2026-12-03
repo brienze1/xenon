@@ -67,6 +67,19 @@ describe('SingleLineEditor', () => {
     expect(source).toHaveBeenCalledWith('{{ba', 4)
   })
 
+  it('opens the completion list outside the editor so no ancestor can clip it', async () => {
+    const source: CompletionSource = vi.fn(async (_text: string, position: number) => ({ from: position, options: [{ label: 'token', detail: 'Environment', apply: 'token}}' }] }))
+    render(
+      <div style={{ overflow: 'hidden', transform: 'translateZ(0)' }}>
+        <SingleLineEditor value="" label="Token" onChange={vi.fn()} completionSource={source} />
+      </div>,
+    )
+    const textbox = screen.getByRole('textbox', { name: 'Token' })
+    await userEvent.type(textbox, '{{{{t')
+    const listbox = await screen.findByRole('listbox')
+    expect(textbox.closest('.cm-editor')).not.toContainElement(listbox)
+  })
+
   it('reports the selection', async () => {
     const onSelectionChange = vi.fn()
     render(<SingleLineEditor value="Bearer abc" label="Value" onChange={vi.fn()} onSelectionChange={onSelectionChange} />)
