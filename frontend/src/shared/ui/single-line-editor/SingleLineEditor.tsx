@@ -1,6 +1,6 @@
 import { history, historyKeymap, defaultKeymap } from '@codemirror/commands'
 import { Annotation, Compartment, EditorState, Prec, StateField, type Range } from '@codemirror/state'
-import { Decoration, EditorView, WidgetType, keymap, placeholder as placeholderExtension, type DecorationSet } from '@codemirror/view'
+import { Decoration, EditorView, WidgetType, keymap, placeholder as placeholderExtension, tooltips, type DecorationSet } from '@codemirror/view'
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { DecorationCards } from '@/shared/ui/code-editor/DecorationCards'
@@ -109,6 +109,9 @@ const maskField = StateField.define<DecorationSet>({
 
 const masking = new Compartment()
 
+/** The completion list lives in the page body: inside a field (`overflow: hidden`) a transformed ancestor clips it. */
+const unclippedTooltips = tooltips({ parent: document.body })
+
 const CLIPBOARD_EVENTS = ['copy', 'cut', 'dragstart'] as const
 
 /** A one-line code input (URL bar, table cells) with optional decorations and completion. */
@@ -156,6 +159,7 @@ export function SingleLineEditor({
             ]),
           ),
           keymap.of([...defaultKeymap, ...historyKeymap]),
+          unclippedTooltips,
           masking.of(masked ? maskField : []),
           EditorView.domEventHandlers({
             ...Object.fromEntries(
