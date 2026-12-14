@@ -33,6 +33,7 @@ func GetSendRequestService() adapter.SendRequestService {
 				integration.GetVariableEventPublisher(),
 				integration.GetRegistryPersistence(),
 				integration.GetScriptRunnerWebservice(),
+				integration.GetScriptRunnerWebservice(),
 				integration.GetConsolePersistence(),
 				integration.GetConsolePersistence(),
 				integration.GetConsoleEntriesPublisher(),

@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useMemo, useRef, useState } from 'react'
-import type { Run, RunRowResult } from '@/platform/mappers/runner'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import type { Run, RunRowLive, RunRowResult } from '@/platform/mappers/runner'
 import { cn } from '@/shared/lib/cn'
 import { formatDateTime } from '@/shared/lib/date-format'
 import { formatBytes } from '@/shared/lib/format-bytes'
@@ -9,12 +9,15 @@ import { Banner } from '@/shared/ui/banner/Banner'
 import { Button } from '@/shared/ui/button/Button'
 import { Dropdown } from '@/shared/ui/dropdown/Dropdown'
 import { MethodBadge } from '@/shared/ui/method-badge/MethodBadge'
-import { OUTCOME_LABELS, STATUS_LABELS } from '@/features/runner/lib/labels'
-import { filterCounts, RESULT_FILTERS, resultItems, type ResultItem } from '@/features/runner/lib/results'
+import { OUTCOME_LABELS, STATE_LABELS, STATUS_LABELS } from '@/features/runner/lib/labels'
+import { filterCounts, listedResults, RESULT_FILTERS, resultItems, runningItemIndex, type ListedResult, type ResultItem } from '@/features/runner/lib/results'
+import { useElapsed } from '@/features/runner/hooks/use-elapsed'
+import { useFollowRunningRow } from '@/features/runner/hooks/use-follow-running-row'
 import type { ResultFilter, RunnerSlots } from '@/features/runner/model'
 import { useRunnerStore } from '@/features/runner/store'
 import { PerformanceResults } from './PerformanceResults'
-import { RunRowDetail } from './RunRowDetail'
+import { RunLiveSteps, RunSteps } from './RunLiveSteps'
+import { RunningRowDetail, RunRowDetail } from './RunRowDetail'
 import styles from './RunResults.module.css'
 
 export const RESULT_ROW_HEIGHT = 32
@@ -127,9 +130,11 @@ function RowResults({ run, slots }: RowResultsProps) {
   const [filter, setFilter] = useState<ResultFilter>('all')
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set())
   const [openIndex, setOpenIndex] = useState<number | null>(null)
-  const counts = useMemo(() => filterCounts(run.rows), [run.rows])
-  const items = useMemo(() => resultItems(run.rows, filter), [run.rows, filter])
-  const opened = openIndex === null ? null : (run.rows.find((row) => row.index === openIndex) ?? null)
+  const results = useMemo(() => listedResults(run), [run])
+  const counts = useMemo(() => filterCounts(results), [results])
+  const items = useMemo(() => resultItems(results, filter), [results, filter])
+  const runningIndex = runningItemIndex(items)
+  const opened = openIndex === null ? null : (results.find((result) => result.index === openIndex) ?? null)
   const scrollRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line react-hooks/incompatible-library -- the virtualizer is read during render only, never memoized
   const virtualizer = useVirtualizer({
@@ -139,6 +144,9 @@ function RowResults({ run, slots }: RowResultsProps) {
     getItemKey: (index) => items[index]?.key ?? index,
     overscan: 10,
   })
+  const scrollToIndex = useCallback((index: number) => virtualizer.scrollToIndex(index, { align: 'auto' }), [virtualizer])
+  const isInView = useCallback((index: number) => virtualizer.getVirtualItems().some((virtual) => virtual.index === index && isVisible(virtual, scrollRef.current)), [virtualizer])
+  const onScroll = useFollowRunningRow(runningIndex, { scrollToIndex, isInView })
 
   function toggle(index: number) {
     setExpanded((current) => {
@@ -163,7 +171,7 @@ function RowResults({ run, slots }: RowResultsProps) {
         {items.length === 0 ? (
           NO_MATCHES
         ) : (
-          <div ref={scrollRef} className={styles.scroll}>
+          <div ref={scrollRef} className={styles.scroll} onScroll={onScroll}>
             <div role="list" aria-label="Run results" className={styles.virtual} style={{ height: virtualizer.getTotalSize() }}>
               {virtualizer.getVirtualItems().map((virtual) => {
                 const item = items[virtual.index]
@@ -180,14 +188,24 @@ function RowResults({ run, slots }: RowResultsProps) {
                       <p className={styles.iteration}>
                         Iteration {item.iteration + 1} <span className={styles.count}>{item.count}</span>
                       </p>
-                    ) : (
+                    ) : item.result.row ? (
                       <ResultRow
-                        row={item.row}
-                        expanded={expanded.has(item.row.index)}
-                        selected={openIndex === item.row.index}
+                        row={item.result.row}
+                        expanded={expanded.has(item.result.index)}
+                        selected={openIndex === item.result.index}
                         tests={slots.tests}
-                        onToggle={() => toggle(item.row.index)}
-                        onOpen={() => setOpenIndex(item.row.index)}
+                        onToggle={() => toggle(item.result.index)}
+                        onOpen={() => setOpenIndex(item.result.index)}
+                      />
+                    ) : (
+                      <ListedRow
+                        result={item.result}
+                        live={item.result.state === 'running' ? run.progress.live : null}
+                        rowStartedAt={run.progress.rowStartedAt}
+                        expanded={expanded.has(item.result.index)}
+                        selected={openIndex !== null && openIndex === item.result.index}
+                        onToggle={() => toggle(item.result.index)}
+                        onOpen={() => setOpenIndex(item.result.index)}
                       />
                     )}
                   </div>
@@ -197,16 +215,28 @@ function RowResults({ run, slots }: RowResultsProps) {
           </div>
         )}
       </div>
-      {opened ? <RunRowDetail key={opened.index} runId={run.id} row={opened} response={slots.response} onClose={() => setOpenIndex(null)} /> : null}
+      {opened?.row ? <RunRowDetail key={opened.index} runId={run.id} row={opened.row} response={slots.response} onClose={() => setOpenIndex(null)} /> : null}
+      {opened && !opened.row ? <RunningRowDetail key={opened.index} name={displayName(opened)} method={opened.method} onClose={() => setOpenIndex(null)} /> : null}
     </div>
   )
+}
+
+function isVisible(virtual: { start: number; end: number }, scroller: HTMLElement | null): boolean {
+  if (!scroller) {
+    return true
+  }
+  return virtual.end > scroller.scrollTop && virtual.start < scroller.scrollTop + scroller.clientHeight
 }
 
 function itemHeight(item: ResultItem | undefined, expanded: ReadonlySet<number>): number {
   if (item?.kind === 'iteration') {
     return ITERATION_HEADING_HEIGHT
   }
-  return item && expanded.has(item.row.index) ? EXPANDED_ROW_HEIGHT : RESULT_ROW_HEIGHT
+  return item && item.result.index >= 0 && expanded.has(item.result.index) ? EXPANDED_ROW_HEIGHT : RESULT_ROW_HEIGHT
+}
+
+function displayName(result: { name: string; aliasName: string }): string {
+  return result.aliasName ? `${result.name} · ${result.aliasName}` : result.name
 }
 
 const CHEVRON = (
@@ -214,6 +244,60 @@ const CHEVRON = (
     <path d="M6 4l4 4-4 4" />
   </svg>
 )
+
+interface ListedRowProps {
+  result: ListedResult
+  live: RunRowLive | null
+  rowStartedAt: string
+  expanded: boolean
+  selected: boolean
+  onToggle: () => void
+  onOpen: () => void
+}
+
+/** A planned row with no result yet: pending, running (expandable, with its live steps) or not run. */
+function ListedRow({ result, live, rowStartedAt, expanded, selected, onToggle, onOpen }: ListedRowProps) {
+  const name = displayName(result)
+  const running = result.state === 'running'
+  const state = result.state === 'executed' ? 'pending' : result.state
+  return (
+    <div className={cn(styles.row, selected && styles.selected)} data-state={state}>
+      <div className={styles.line}>
+        {running ? (
+          <button type="button" aria-expanded={expanded} aria-label={`Details of ${name}`} className={cn(styles.chevron, expanded && styles.open)} onClick={onToggle}>
+            {CHEVRON}
+          </button>
+        ) : (
+          <span className={styles.chevronSpace} aria-hidden="true" />
+        )}
+        <span role="img" aria-label={STATE_LABELS[state]} className={styles.state} data-state={state} />
+        <MethodBadge method={result.method} className={styles.method} />
+        {running ? (
+          <button type="button" className={styles.name} onClick={onOpen} translate="no">
+            {name}
+          </button>
+        ) : (
+          <span className={styles.listedName} translate="no">
+            {name}
+          </span>
+        )}
+        <span className={styles.stateText}>{STATE_LABELS[state]}</span>
+        <span className={styles.metric}>—</span>
+        <span className={styles.metric}>{running ? <Elapsed startedAt={rowStartedAt} /> : '—'}</span>
+        <span className={styles.metric}>—</span>
+      </div>
+      {running && expanded ? (
+        <div role="group" aria-label={`Details of ${name}`} tabIndex={0} className={styles.expansion}>
+          {live ? <RunLiveSteps live={live} /> : <p className={styles.none}>Running…</p>}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function Elapsed({ startedAt }: { startedAt: string }) {
+  return <>{formatDuration(useElapsed(startedAt))}</>
+}
 
 interface ResultRowProps {
   row: RunRowResult
@@ -225,7 +309,7 @@ interface ResultRowProps {
 }
 
 function ResultRow({ row, expanded, selected, tests, onToggle, onOpen }: ResultRowProps) {
-  const name = row.aliasName ? `${row.name} · ${row.aliasName}` : row.name
+  const name = displayName(row)
   return (
     <div className={cn(styles.row, selected && styles.selected)}>
       <div className={styles.line}>
@@ -246,6 +330,7 @@ function ResultRow({ row, expanded, selected, tests, onToggle, onOpen }: ResultR
       </div>
       {expanded ? (
         <div role="group" aria-label={`Details of ${name}`} tabIndex={0} className={styles.expansion}>
+          {row.steps.length > 0 ? <RunSteps steps={row.steps} checks={false} /> : null}
           {row.error ? (
             <p role="alert" className={styles.rowError}>
               {row.error}

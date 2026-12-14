@@ -16,7 +16,7 @@ function node(id: string, kind: TreeNode['kind'], name: string, children: TreeNo
   return { id, kind, name, method: null, url: null, error: null, warning: null, children }
 }
 
-const progress = { currentRow: 1, currentName: 'Login', iteration: 0, completed: 1, planned: 2, testsPassed: 0, testsFailed: 0, elapsedMs: 0, metrics: null }
+const progress = { currentRow: 1, currentName: 'Login', iteration: 0, completed: 1, planned: 2, testsPassed: 0, testsFailed: 0, elapsedMs: 0, metrics: null, position: 0, rowStartedAt: '', live: null }
 const summary = { iterations: 0, totalRequests: 0, testsPassed: 0, testsFailed: 0, testsSkipped: 0, avgResponseMs: 0, durationMs: 0, passed: 0, failed: 0, skipped: 0, errors: 0, cancelled: 0 }
 const folderRun: RunSummaryView = {
   id: 'R1',

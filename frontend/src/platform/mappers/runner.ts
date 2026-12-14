@@ -1,5 +1,4 @@
 import type {
-  Run as RunDto,
   RunConfig as RunConfigDto,
   RunPerformance as RunPerformanceDto,
   RunPerformanceMetrics as RunPerformanceMetricsDto,
@@ -9,13 +8,19 @@ import type {
   RunPlanRow as RunPlanRowDto,
   RunProgress as RunProgressDto,
   RunRowResult as RunRowResultDto,
+  RunRowStep as RunRowStepDto,
+  RunRowLive as RunRowLiveDto,
+  RunnerRun as RunnerRunDto,
+  RunPlannedRow as RunPlannedRowDto,
   RunSummary as RunSummaryDto,
   RunSummaryView as RunSummaryViewDto,
   RunTarget as RunTargetDto,
 } from '../../../bindings/github.com/brienze1/xenon/internal/integration/entrypoint/dto/models'
 import type {
   RunFinished as RunFinishedDto,
+  RunProgress as RunProgressEventDto,
   RunProgressChanged as RunProgressChangedDto,
+  RunRowLive as RunRowLiveEventDto,
 } from '../../../bindings/github.com/brienze1/xenon/internal/integration/publisher/dto/models'
 import { toConsoleEntry, type ConsoleEntry } from './console'
 import { toEnvironmentSummary, type EnvironmentSummary } from './environment'
@@ -27,12 +32,63 @@ export const RUN_STATUSES = ['running', 'paused', 'completed', 'stopped', 'stopp
 export const RUN_ROW_OUTCOMES = ['passed', 'failed', 'skipped', 'error', 'cancelled'] as const
 export const LOAD_PROFILE_KINDS = ['fixed', 'ramp_up', 'spike', 'peak'] as const
 export const RUN_EXPORT_FORMATS = ['json', 'junit'] as const
+export const RUN_ROW_STATES = ['pending', 'running', 'not_run', 'executed'] as const
+export const RUN_STEP_PHASES = ['pre_request', 'request', 'post_response'] as const
+export const RUN_STEP_STATES = ['waiting', 'running', 'passed', 'failed', 'not_run', 'stopped'] as const
+export const RUN_CHECK_STATES = ['waiting', 'running', 'passed', 'failed', 'skipped', 'done', 'not_run'] as const
 
 export type RunType = (typeof RUN_TYPES)[number]
 export type RunStatus = (typeof RUN_STATUSES)[number]
 export type RunRowOutcome = (typeof RUN_ROW_OUTCOMES)[number]
 export type LoadProfileKind = (typeof LOAD_PROFILE_KINDS)[number]
 export type RunExportFormat = (typeof RUN_EXPORT_FORMATS)[number]
+export type RunRowState = (typeof RUN_ROW_STATES)[number]
+export type RunStepPhase = (typeof RUN_STEP_PHASES)[number]
+export type RunStepState = (typeof RUN_STEP_STATES)[number]
+export type RunCheckState = (typeof RUN_CHECK_STATES)[number]
+
+/** One pm.test or pm.sendRequest of a running script step; expected is false for a call the scan missed. */
+export interface RunCheck {
+  kind: 'test' | 'send_request'
+  label: string
+  state: RunCheckState
+  error: string
+  expected: boolean
+}
+
+/** A script or the request itself in the steps of a running (or stopped) row. */
+export interface RunRowStep {
+  phase: RunStepPhase
+  ownerKind: string
+  ownerName: string
+  state: RunStepState
+  checks: RunCheck[]
+}
+
+/** The live state of the running row: its steps and its most recent console lines. */
+export interface RunRowLive {
+  steps: RunRowStep[]
+  console: ConsoleEntry[]
+  /** Console lines dropped from `console` (it keeps the most recent 500). */
+  earlierConsole: number
+}
+
+/** A planned row of a functional run, as snapshotted at its start. */
+export interface RunPlannedRow {
+  position: number
+  number: number
+  name: string
+  method: string
+  aliasName: string
+  folderPath: string[]
+}
+
+/** One planned row of one iteration as the Runner lists it; resultIndex points into `rows` when executed, else -1. */
+export interface RunListedRow extends RunPlannedRow {
+  iteration: number
+  state: RunRowState
+  resultIndex: number
+}
 
 /** In `environmentId`, the active environment of the workspace. */
 export const ACTIVE_ENVIRONMENT = ''
@@ -122,6 +178,12 @@ export interface RunProgress {
   elapsedMs: number
   /** The live metrics of a performance run; null for a functional run. */
   metrics: RunMetrics | null
+  /** Plan position of the running row, or where the iteration continues between rows. */
+  position: number
+  /** When the running row started; '' when no row is running. */
+  rowStartedAt: string
+  /** The running row's live steps and console; null when no row is running. */
+  live: RunRowLive | null
 }
 
 export interface RunSummary {
@@ -194,6 +256,10 @@ export interface RunRowResult {
   error: string
   /** Set when the run persisted responses and this session still holds this row's. */
   responseBodyUrl: string
+  /** Plan position of the row. */
+  position: number
+  /** The steps as they stood when the run stopped; only on a row cancelled mid-way. */
+  steps: RunRowStep[]
 }
 
 export interface StatusCount {
@@ -244,6 +310,10 @@ export interface Run {
   rows: RunRowResult[]
   performance: PerformanceReport | null
   notices: string[]
+  /** The planned rows; empty for performance runs and runs stored before planned rows were kept. */
+  planned: RunPlannedRow[]
+  /** Every planned row of every iteration; empty when `planned` is (the list then shows `rows`). */
+  listing: RunListedRow[]
 }
 
 export interface RunProgressEvent {
@@ -371,7 +441,7 @@ function toRunMetrics(dto: RunPerformanceMetricsDto | null): RunMetrics | null {
   return { activeUsers: dto.active_users, requests: dto.requests, avgMs: dto.avg_ms, throughput: dto.throughput, errorRate: dto.error_rate }
 }
 
-export function toRunProgress(dto: RunProgressDto): RunProgress {
+export function toRunProgress(dto: RunProgressDto | RunProgressEventDto): RunProgress {
   return {
     currentRow: dto.current_row,
     currentName: dto.current_name,
@@ -382,7 +452,33 @@ export function toRunProgress(dto: RunProgressDto): RunProgress {
     testsFailed: dto.tests_failed,
     elapsedMs: dto.elapsed_ms,
     metrics: toRunMetrics(dto.metrics),
+    position: dto.position ?? 0,
+    rowStartedAt: dto.row_started_at ?? '',
+    live: toRunRowLive(dto.live ?? null),
   }
+}
+
+function toRunRowStep(dto: RunRowStepDto): RunRowStep {
+  return {
+    phase: oneOf(RUN_STEP_PHASES, dto.phase, 'request'),
+    ownerKind: dto.owner_kind,
+    ownerName: dto.owner_name,
+    state: oneOf(RUN_STEP_STATES, dto.state, 'waiting'),
+    checks: (dto.checks ?? []).map((check) => ({
+      kind: check.kind === 'send_request' ? 'send_request' : 'test',
+      label: check.label,
+      state: oneOf(RUN_CHECK_STATES, check.state, 'waiting'),
+      error: check.error,
+      expected: check.expected,
+    })),
+  }
+}
+
+function toRunRowLive(dto: RunRowLiveDto | RunRowLiveEventDto | null): RunRowLive | null {
+  if (!dto) {
+    return null
+  }
+  return { steps: (dto.steps ?? []).map(toRunRowStep), console: (dto.console ?? []).map(toConsoleEntry), earlierConsole: dto.earlier_console }
 }
 
 export function toRunSummary(dto: RunSummaryDto): RunSummary {
@@ -466,6 +562,8 @@ function toRunRowResult(dto: RunRowResultDto): RunRowResult {
     },
     error: dto.error,
     responseBodyUrl: dto.response_body_url,
+    position: dto.position ?? 0,
+    steps: (dto.steps ?? []).map(toRunRowStep),
   }
 }
 
@@ -497,7 +595,8 @@ export function toPerformanceReport(dto: RunPerformanceDto | null): PerformanceR
   return { overall: toRequestStats(dto.overall), perRequest: (dto.per_request ?? []).map(toRequestStats), series: (dto.series ?? []).map(toSeriesPoint) }
 }
 
-export function toRun(dto: RunDto): Run {
+/** A run as RunnerService.Get returns it. */
+export function toRun(dto: RunnerRunDto): Run {
   return {
     id: dto.id,
     target: toRunTarget(dto.target),
@@ -512,7 +611,13 @@ export function toRun(dto: RunDto): Run {
     rows: (dto.rows ?? []).map(toRunRowResult),
     performance: toPerformanceReport(dto.performance),
     notices: dto.notices ?? [],
+    planned: (dto.planned ?? []).map(toRunPlannedRow),
+    listing: (dto.listing ?? []).map((row) => ({ ...toRunPlannedRow(row), iteration: row.iteration, state: oneOf(RUN_ROW_STATES, row.state, 'pending'), resultIndex: row.result_index })),
   }
+}
+
+function toRunPlannedRow(dto: RunPlannedRowDto): RunPlannedRow {
+  return { position: dto.position, number: dto.number, name: dto.name, method: dto.method, aliasName: dto.alias_name, folderPath: dto.folder_path ?? [] }
 }
 
 export function toRunProgressEvent(dto: RunProgressChangedDto): RunProgressEvent {

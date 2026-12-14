@@ -69,6 +69,18 @@ func (e *execution) effects() entity.ScriptEffects {
 	return effects
 }
 
+func (e *execution) test(call goja.FunctionCall) goja.Value {
+	if e.finished || e.scope.Tests == nil {
+		return goja.Undefined()
+	}
+	var recorded dto.ScriptSandboxTestResult
+	if json.Unmarshal([]byte(call.Argument(0).String()), &recorded) != nil {
+		return goja.Undefined()
+	}
+	e.scope.Tests(e.normalizedTests([]entity.TestResult{recorded.ToEntity()})[0])
+	return goja.Undefined()
+}
+
 func (e *execution) normalizedTests(tests []entity.TestResult) []entity.TestResult {
 	for index := range tests {
 		tests[index].ErrorMessage = v8Message(tests[index].ErrorMessage, e.script.Text)

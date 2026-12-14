@@ -11,6 +11,7 @@ func (e *execution) host() *goja.Object {
 		"dynamic":        e.dynamic,
 		"unsupported":    e.unsupportedApi,
 		"log":            e.log,
+		"test":           e.test,
 		"notice":         e.notice,
 		"skip":           e.skipRequest,
 		"setNextRequest": e.setNextRequest,

@@ -33,6 +33,7 @@ func GetStartRunService() adapter.StartRunService {
 				integration.GetVariableEventPublisher(),
 				integration.GetRegistryPersistence(),
 				integration.GetScriptRunnerWebservice(),
+				integration.GetScriptRunnerWebservice(),
 				integration.GetConsolePersistence(),
 				integration.GetConsolePersistence(),
 				integration.GetConsoleEntriesPublisher(),

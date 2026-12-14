@@ -187,7 +187,7 @@ describe('platform events', () => {
       itemId: 'c1',
       type: 'functional',
       status: 'paused',
-      progress: { currentRow: 2, currentName: 'Get order', iteration: 0, completed: 1, planned: 6, testsPassed: 3, testsFailed: 1, elapsedMs: 420, metrics: null },
+      progress: { currentRow: 2, currentName: 'Get order', iteration: 0, completed: 1, planned: 6, testsPassed: 3, testsFailed: 1, elapsedMs: 420, metrics: null, position: 0, rowStartedAt: '', live: null },
     })
     const summary = { iterations: 1, total_requests: 6, tests_passed: 10, tests_failed: 1, tests_skipped: 0, avg_response_ms: 120, duration_ms: 1840, passed: 5, failed: 1, skipped: 0, errors: 0, cancelled: 0 }
     handlers.get(events.RUNNER_FINISHED)?.({ data: { local_id: 'L1', run_id: 'R1', item_id: 'c1', target_name: 'Orders API', type: 'functional', status: 'stopped_on_error', summary } })

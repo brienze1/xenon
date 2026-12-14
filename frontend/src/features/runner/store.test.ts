@@ -222,6 +222,23 @@ describe('runner store', () => {
     expect(target().view).toBe('results')
   })
 
+  it('patches a live update inside the running row without reading the run again, and reads it at a row boundary', async () => {
+    await loaded()
+    const started = runProgress({ completed: 1, position: 1, rowStartedAt: '2026-12-14T10:00:00.000Z' })
+    useRunnerStore.setState({ active: { c1: runSummaryView() } })
+    useRunnerStore.getState().showRunner('c1')
+    vi.mocked(service.getRun).mockResolvedValue(run({ status: 'running', progress: started }))
+    useRunnerStore.getState().applyProgress({ localId: 'L1', runId: 'R1', itemId: 'c1', type: 'functional', status: 'running', progress: started })
+    await vi.waitFor(() => expect(target().run?.progress.rowStartedAt).toBe('2026-12-14T10:00:00.000Z'))
+    vi.mocked(service.getRun).mockClear()
+    const live = { steps: [], console: [], earlierConsole: 7 }
+    useRunnerStore.getState().applyProgress({ localId: 'L1', runId: 'R1', itemId: 'c1', type: 'functional', status: 'running', progress: { ...started, live } })
+    expect(target().run?.progress.live?.earlierConsole).toBe(7)
+    expect(service.getRun).not.toHaveBeenCalled()
+    useRunnerStore.getState().applyProgress({ localId: 'L1', runId: 'R1', itemId: 'c1', type: 'functional', status: 'running', progress: runProgress({ completed: 2, position: 2 }) })
+    expect(service.getRun).toHaveBeenCalledWith('L1', 'R1')
+  })
+
   it('ignores progress of another workspace and adopts a run started elsewhere', async () => {
     await loaded()
     useRunnerStore.getState().applyProgress({ localId: 'L2', runId: 'R9', itemId: 'c1', type: 'functional', status: 'running', progress: runProgress() })

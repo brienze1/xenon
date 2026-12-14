@@ -19,7 +19,7 @@ func (r *RunnerService) Start(ctx context.Context, request dto.StartRun) (*dto.R
 	return r.runner.Start(ctx, request)
 }
 
-func (r *RunnerService) Get(ctx context.Context, request dto.RunReference) (*dto.Run, error) {
+func (r *RunnerService) Get(ctx context.Context, request dto.RunReference) (*dto.RunnerRun, error) {
 	return r.runner.Get(ctx, request)
 }
 

@@ -315,3 +315,67 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
+
+.stateText {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.chevronSpace {
+  flex: none;
+  width: 20px;
+}
+
+.listedName {
+  flex: none;
+  max-width: 30%;
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row[data-state='pending'] .line {
+  opacity: 0.6;
+}
+
+.row[data-state='not_run'] .listedName {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.state {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--status-waiting);
+  border-radius: var(--radius-full);
+}
+
+.state[data-state='running'] {
+  border-color: var(--status-running);
+  background: var(--status-running);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.state[data-state='not_run'] {
+  height: 2px;
+  border: 0;
+  border-radius: 0;
+  background: var(--status-waiting);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state[data-state='running'] {
+    animation: none;
+  }
+}

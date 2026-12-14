@@ -649,7 +649,7 @@ describe('bootstrap', () => {
   it('restores the running indicators on workspace activation, follows run events, and resets the runner on a switch', async () => {
     vi.mocked(services.listWorkspaces).mockResolvedValue({ workspaces: [acme], activeLocalId: null })
     const summary = { iterations: 1, totalRequests: 1, testsPassed: 2, testsFailed: 0, testsSkipped: 0, avgResponseMs: 1, durationMs: 1, passed: 1, failed: 0, skipped: 0, errors: 0, cancelled: 0 }
-    const progress = { currentRow: 1, currentName: 'Login', iteration: 0, completed: 1, planned: 2, testsPassed: 1, testsFailed: 0, elapsedMs: 10, metrics: null }
+    const progress = { currentRow: 1, currentName: 'Login', iteration: 0, completed: 1, planned: 2, testsPassed: 1, testsFailed: 0, elapsedMs: 10, metrics: null, position: 0, rowStartedAt: '', live: null }
     vi.mocked(runner.activeRuns).mockResolvedValue([
       { id: 'R1', itemId: 'c1', targetKind: 'collection', targetName: 'Orders', type: 'functional', status: 'running', environmentName: '', startedAt: '', finishedAt: '', progress, summary },
     ])

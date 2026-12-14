@@ -8,6 +8,7 @@ type ScriptContext struct {
 	Response        *Response
 	Dynamic         DynamicValue
 	Console         ScriptLogSink
+	Tests           ScriptTestSink
 	Vault           map[string]string
 	IterationData   map[string]any
 	Info            ScriptInfo

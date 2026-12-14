@@ -38,7 +38,7 @@ func TestRunRowResultWithExecutionReadsTheResponse(t *testing.T) {
 	sent := EffectiveRequest{Method: "POST", URL: "http://api/login?key=s3cret", Headers: []KeyValue{NewKeyValue("Authorization", "Bearer s3cret")}}
 	response := Response{StatusCode: 201, SizeBytes: 12, Timings: Timings{Total: 42 * time.Millisecond}}
 	execution := SendExecution{Outcome: sendoutcome.Sent, SentRequest: &sent, Response: &response, Tests: []TestResult{{Name: "has s3cret", Status: teststatus.Failed, ErrorMessage: "got s3cret"}}}
-	row := NewRunRowResult(3, 1, RunPlanRow{RunRow: RunRow{RequestID: "r"}, Name: "Login", FolderPath: []string{"Auth"}}).WithExecution(execution)
+	row := NewRunRowResult(3, 1, 0, RunPlanRow{RunRow: RunRow{RequestID: "r"}, Name: "Login", FolderPath: []string{"Auth"}}).WithExecution(execution)
 	if row.Index != 3 || row.Iteration != 1 || row.Status != 201 || row.DurationMs != 42 || row.SizeBytes != 12 || row.Outcome != runrowoutcome.Failed {
 		t.Errorf("row = %+v", row)
 	}

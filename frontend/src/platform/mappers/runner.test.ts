@@ -3,6 +3,7 @@ import {
   runResponseKey,
   toPerformanceReport,
   toRun,
+  toRunProgress,
   toRunConfig,
   toRunConfigDto,
   toRunPlan,
@@ -108,6 +109,8 @@ describe('runner mappers', () => {
 
   it('maps a stored run with its rows, tests and sent requests', () => {
     const run = toRun({
+      planned: null,
+      listing: null,
       id: 'R1',
       target: { item_id: 'c1', kind: 'collection', name: 'Orders API' },
       config: configDto,
@@ -180,5 +183,30 @@ describe('runner mappers', () => {
 
   it('builds the response key of a run row', () => {
     expect(runResponseKey('R1', 3)).toBe('run:R1:3')
+  })
+
+  it('maps the running row of a progress, and defaults the keys a stored run omits', () => {
+    const base = { metrics: null, current_name: 'Login', current_row: 1, iteration: 0, completed: 0, planned: 2, tests_passed: 0, tests_failed: 0, elapsed_ms: 5 }
+    expect(toRunProgress(base)).toMatchObject({ position: 0, rowStartedAt: '', live: null })
+    const live = {
+      steps: [
+        { phase: 'pre_request', owner_kind: 'collection', owner_name: 'Shop', state: 'running', checks: [{ kind: 'send_request', label: 'GET https://x/a', state: 'running', error: '', expected: true }] },
+        { phase: 'request', owner_kind: '', owner_name: '', state: 'waiting', checks: null },
+      ],
+      console: null,
+      earlier_console: 3,
+    }
+    expect(toRunProgress({ ...base, position: 1, row_started_at: '2026-12-14T10:00:00.000Z', live })).toMatchObject({
+      position: 1,
+      rowStartedAt: '2026-12-14T10:00:00.000Z',
+      live: {
+        steps: [
+          { phase: 'pre_request', ownerKind: 'collection', ownerName: 'Shop', state: 'running', checks: [{ kind: 'send_request', label: 'GET https://x/a', state: 'running', error: '', expected: true }] },
+          { phase: 'request', state: 'waiting', checks: [] },
+        ],
+        console: [],
+        earlierConsole: 3,
+      },
+    })
   })
 })

@@ -11,8 +11,15 @@ import (
 )
 
 type rowConsole struct {
+	live    func(entity.ConsoleEntry)
 	entries []entity.ConsoleEntry
 	mutex   sync.Mutex
+}
+
+type rowAt struct {
+	index     int
+	iteration int
+	position  int
 }
 
 type ranRow struct {
@@ -22,8 +29,9 @@ type ranRow struct {
 	latency time.Duration
 }
 
-func (e *runExecutor) runRow(ctx context.Context, run *functionalRun, index, iteration int, row entity.RunPlanRow) ranRow {
-	result := entity.NewRunRowResult(index, iteration, row)
+func (e *runExecutor) runRow(ctx context.Context, run *functionalRun, at rowAt, row entity.RunPlanRow) ranRow {
+	index, iteration := at.index, at.iteration
+	result := entity.NewRunRowResult(index, iteration, at.position, row)
 	stored, err := e.findRequest.Find(ctx, run.root, row.RequestID)
 	if errs.IsNotFoundError(err) {
 		return ranRow{result: result.Failed(rowError(row.MissingRequest()))}
@@ -35,11 +43,17 @@ func (e *runExecutor) runRow(ctx context.Context, run *functionalRun, index, ite
 	request := stored.Version(row.AliasID)
 	result = result.ForRequest(request, alias)
 	console := &rowConsole{entries: []entity.ConsoleEntry{}}
+	call := sendCall{localId: run.target.LocalID, aliasId: row.AliasID, request: request, appVersion: run.appVersion, acknowledgement: run.acknowledgement, collect: console.collect}
+	var observer *rowObserver
+	if !run.config.IsPerformance() {
+		observer = newRowObserver(ctx, e, *run)
+		call.observe, console.live = observer, observer.logged
+	}
 	runContext := run.context(iteration, index)
-	sent, err := e.pipeline.send(ctx, sendCall{localId: run.target.LocalID, aliasId: row.AliasID, request: request, appVersion: run.appVersion, acknowledgement: run.acknowledgement, collect: console.collect}, runContext)
+	sent, err := e.pipeline.send(ctx, call, runContext)
 	result = result.WithConsole(console.collected())
 	if err != nil && ctx.Err() != nil {
-		return ranRow{result: result.Cancelled()}
+		return ranRow{result: result.CancelledAt(observer.stopped())}
 	}
 	if err != nil {
 		return ranRow{result: result.Failed(rowError(err)).WithSecretsMasked(run.mask())}
@@ -52,6 +66,9 @@ func (e *runExecutor) runRow(ctx context.Context, run *functionalRun, index, ite
 		ran.latency = sent.execution.Latency()
 	}
 	ran.result = result.WithSecretsMasked(run.mask())
+	if ctx.Err() != nil && observer != nil {
+		ran.result = ran.result.CancelledAt(observer.stopped())
+	}
 	return ran
 }
 
@@ -76,9 +93,13 @@ func (r *functionalRun) mask() func(string) (string, bool) {
 }
 
 func (c *rowConsole) collect(entry entity.ConsoleEntry) {
+	entry = entry.WithoutResponseBody()
 	c.mutex.Lock()
-	c.entries = append(c.entries, entry.WithoutResponseBody())
+	c.entries = append(c.entries, entry)
 	c.mutex.Unlock()
+	if c.live != nil {
+		c.live(entry)
+	}
 }
 
 func (c *rowConsole) collected() []entity.ConsoleEntry {

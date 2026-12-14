@@ -64,6 +64,9 @@ func (e *runExecutor) launch(ctx context.Context, start entity.RunStart, run fun
 	}
 	started := entity.NewRun(run.id, run.target, start.Config, start.Config.PlannedRequests(len(run.rows)), timeutils.Now())
 	started.RecordSource(run.environment.name, run.data.FileName)
+	if !start.Config.IsPerformance() {
+		started.Plan(run.rows)
+	}
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	control := newRunControl(cancel)
 	if err := e.claimActiveRun.Claim(ctx, started, control); err != nil {

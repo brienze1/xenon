@@ -46,6 +46,7 @@ type Run struct {
 	Target          RunTarget
 	Config          RunConfig
 	Rows            []RunRowResult
+	Planned         []RunPlannedRow
 	Notices         []string
 	Performance     *PerformanceReport
 	Progress        RunProgress
@@ -61,6 +62,7 @@ func NewRun(id string, target RunTarget, config RunConfig, planned int, startedA
 		StartedAt: startedAt,
 		Progress:  NewRunProgress(planned),
 		Rows:      []RunRowResult{},
+		Planned:   []RunPlannedRow{},
 		Notices:   []string{},
 	}
 }
@@ -80,6 +82,10 @@ func (r *Run) TargetsItem(itemId string) bool {
 
 func (r *Run) IsActive() bool {
 	return r.Status == runstatus.Running || r.Status == runstatus.Paused
+}
+
+func (r *Run) LiveRow() *RunRowLive {
+	return r.Progress.Live
 }
 
 func (r *Run) IsPaused() bool {
@@ -137,9 +143,28 @@ func (r *Run) Resume() bool {
 	return true
 }
 
-func (r *Run) Starting(row RunPlanRow, iteration int, at time.Time) {
-	r.Progress = r.Progress.Starting(row, iteration)
+func (r *Run) Plan(rows []RunPlanRow) {
+	r.Planned = NewRunPlannedRows(rows)
+}
+
+func (r *Run) Starting(row RunPlanRow, position, iteration int, at time.Time) {
+	r.Progress = r.Progress.Starting(row, position, iteration, at)
 	r.Progress.ElapsedMs = r.elapsed(at)
+}
+
+func (r *Run) Continue(position int) {
+	r.Progress.Position = position
+}
+
+// ChangeLive changes a copy of the running row's live state, so copies of the run already handed out stay as they
+// were; it does nothing when no row runs.
+func (r *Run) ChangeLive(change func(*RunRowLive)) {
+	if r.Progress.Live == nil {
+		return
+	}
+	live := r.Progress.Live.Clone()
+	change(live)
+	r.Progress.Live = live
 }
 
 func (r *Run) Record(row RunRowResult, at time.Time) {
@@ -170,6 +195,24 @@ func (r *Run) Finish(status enums.RunStatus, at time.Time) {
 	r.FinishedAt = at
 	r.Progress.ElapsedMs = r.elapsed(at)
 	r.summarize()
+}
+
+// Exported is the run as exports and the MCP runs tool show it: without the planned rows, row positions, stopped
+// steps or the live row.
+func (r *Run) Exported() Run {
+	exported := *r
+	exported.Planned = []RunPlannedRow{}
+	rows := make([]RunRowResult, 0, len(r.Rows))
+	for _, row := range r.Rows {
+		row.Position = 0
+		row.Steps = nil
+		rows = append(rows, row)
+	}
+	exported.Rows = rows
+	exported.Progress.Position = 0
+	exported.Progress.RowStartedAt = time.Time{}
+	exported.Progress.Live = nil
+	return exported
 }
 
 // Listed is the run as a list shows it: an active run carries the summary of the rows recorded so far.

@@ -483,3 +483,49 @@ Feature: AI clients run collections and read the results
     And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 5000 ms
     And the 1 "POST" request to "/login" should have the header "Authorization" equal to "Bearer t-stage"
     And the app data file "workspaces/{{Acme.local_id}}/variables.json" should contain the field "activeEnvironmentId" equal to "{{dev}}"
+
+  @xen_026 @runs_shape_unchanged
+  Scenario: The runs tool keeps its shape, without the Runner's planned rows, listing or live row
+    Given the "POST" requests to "/orders" respond after 3000ms
+    When I call "RunnerService.Start" with
+      """
+      { "local_id": "{{Acme.local_id}}", "item_id": "{{shop}}", "config": { "type": "functional", "rows": [{ "request_id": "{{login}}", "alias_id": "", "selected": true }, { "request_id": "{{create}}", "alias_id": "", "selected": true }, { "request_id": "{{get}}", "alias_id": "", "selected": true }], "functional": { "iterations": 1, "data_file": "", "delay_ms": 0, "persist_responses": false, "disable_logs": false, "stop_on_error": false, "keep_variable_values": true, "skip_stored_cookies": false, "save_cookies": false }, "environment_id": "" } }
+      """
+    Then the call should succeed
+    And I save the response field "id" as "run"
+    When I wait 500 ms
+    And I call "RunnerService.Get" with
+      """
+      { "local_id": "{{Acme.local_id}}", "run_id": "{{run}}" }
+      """
+    Then the call should succeed
+    And the response should contain the field "listing" array length equal to 3
+    And the response should contain the field "progress.row_started_at" matching "^\d{4}-"
+    When I call the MCP tool "runs" with
+      """
+      { "action": "get", "run_id": "{{run}}" }
+      """
+    Then the call should succeed
+    And the response should contain the field "status" equal to "running"
+    And the response field "planned" should not exist
+    And the response field "listing" should not exist
+    And the response field "progress.live" should not exist
+    And the response field "progress.row_started_at" should not exist
+    And the response field "progress.position" should not exist
+    When I call "RunnerService.Stop" with
+      """
+      { "local_id": "{{Acme.local_id}}", "run_id": "{{run}}" }
+      """
+    Then the call should succeed
+    And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 2000 ms
+    When I call the MCP tool "runs" with
+      """
+      { "action": "get", "run_id": "{{run}}" }
+      """
+    Then the call should succeed
+    And the response should contain the field "status" equal to "stopped"
+    And the response should contain the field "rows" array length equal to 2
+    And the response field "planned" should not exist
+    And the response field "listing" should not exist
+    And the response field "rows.1.position" should not exist
+    And the response field "rows.1.steps" should not exist

@@ -44,6 +44,8 @@
   --status-redirect: var(--neon-yellow);
   --status-error: var(--neon-red);
   --status-info: var(--neon-cyan);
+  --status-running: var(--neon-cyan);
+  --status-waiting: var(--color-text-muted);
 
   --glow-green: 0 0 4px rgb(61 255 79 / 60%), 0 0 14px rgb(61 255 79 / 35%);
   --glow-cyan: 0 0 4px rgb(62 200 255 / 60%), 0 0 14px rgb(62 200 255 / 35%);

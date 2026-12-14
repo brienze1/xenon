@@ -58,19 +58,18 @@ func (e *runExecutor) runIteration(ctx context.Context, run *functionalRun, iter
 			return runstatus.Stopped, true
 		}
 		row := run.rows[position]
-		e.change(ctx, *run, func(active *entity.Run) { active.Starting(row, iteration, timeutils.Now()) })
-		ran := e.runRow(ctx, run, run.executed, iteration, row)
+		e.changeAndPublish(ctx, *run, func(active *entity.Run) { active.Starting(row, position, iteration, timeutils.Now()) })
+		ran := e.runRow(ctx, run, rowAt{index: run.executed, iteration: iteration, position: position}, row)
 		run.executed++
 		next, known := entity.NextRunPosition(run.rows, position, ran.next)
 		if !known {
 			ran.result = e.warnUnknownNextRequest(ctx, *run, ran)
 		}
 		position = next
-		if recorded, found := e.change(ctx, *run, func(active *entity.Run) { active.Record(ran.result, timeutils.Now()) }); found {
-			if err := e.publishRunEvent.Progress(ctx, *recorded); err != nil {
-				logger.Warn(ctx, err, "The run progress could not be published", map[string]any{"runId": run.id})
-			}
-		}
+		e.changeAndPublish(ctx, *run, func(active *entity.Run) {
+			active.Record(ran.result, timeutils.Now())
+			active.Continue(next)
+		})
 		if ctx.Err() != nil {
 			return runstatus.Stopped, true
 		}
@@ -168,6 +167,16 @@ func (e *runExecutor) keepCookies(ctx context.Context, run functionalRun) error 
 
 func (e *runExecutor) change(ctx context.Context, run functionalRun, change func(*entity.Run)) (*entity.Run, bool) {
 	return e.changeActiveRun.Change(ctx, run.target.LocalID, run.id, change)
+}
+
+func (e *runExecutor) changeAndPublish(ctx context.Context, run functionalRun, change func(*entity.Run)) {
+	changed, found := e.change(ctx, run, change)
+	if !found {
+		return
+	}
+	if err := e.publishRunEvent.Progress(ctx, *changed); err != nil {
+		logger.Warn(ctx, err, "The run progress could not be published", map[string]any{"runId": run.id})
+	}
 }
 
 func waitWhilePaused(ctx context.Context, control *runControl) bool {

@@ -92,7 +92,7 @@ func (m *mcpRuns) get(ctx context.Context, call dto.MCPToolCall) (dto.MCPToolRes
 	if err != nil {
 		return dto.MCPToolResult{}, err
 	}
-	return dto.NewMCPToolResult(dto.NewRun(*run)).WithTarget(entity.NewAIItemTarget(run.Target.ItemID)), nil
+	return dto.NewMCPToolResult(dto.NewRun(run.Exported())).WithTarget(entity.NewAIItemTarget(run.Target.ItemID)), nil
 }
 
 func (m *mcpRuns) list(ctx context.Context, call dto.MCPToolCall) (dto.MCPToolResult, error) {

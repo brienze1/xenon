@@ -27,7 +27,7 @@ func TestRunPauseResumeAndFinish(t *testing.T) {
 	if !run.Resume() || run.Status != runstatus.Running {
 		t.Errorf("resume: %+v", run)
 	}
-	run.Starting(RunPlanRow{Name: "Login", Number: 1}, 0, started.Add(time.Second))
+	run.Starting(RunPlanRow{Name: "Login", Number: 1}, 0, 0, started.Add(time.Second))
 	run.Record(RunRowResult{Outcome: runrowoutcome.Passed}, started.Add(2*time.Second))
 	if run.Progress.CurrentName != "Login" || run.Progress.Completed != 1 || run.Progress.ElapsedMs != 2000 {
 		t.Errorf("progress = %+v", run.Progress)

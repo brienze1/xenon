@@ -20,10 +20,12 @@ type RunRowResult struct {
 	Tests        []RunTestResult   `json:"tests"`
 	ScriptErrors []RunScriptError  `json:"script_errors"`
 	Console      []RunConsoleEntry `json:"console"`
+	Steps        []RunRowStep      `json:"steps,omitempty"`
 	DurationMs   int64             `json:"duration_ms"`
 	SizeBytes    int64             `json:"size_bytes"`
 	Index        int               `json:"index"`
 	Iteration    int               `json:"iteration"`
+	Position     int               `json:"position,omitempty"`
 	Status       int               `json:"status"`
 }
 
@@ -40,7 +42,13 @@ func NewRunRowResult(row entity.RunRowResult) RunRowResult {
 	for _, entry := range row.Console {
 		console = append(console, NewRunConsoleEntry(entry))
 	}
+	var steps []RunRowStep
+	for _, step := range row.Steps {
+		steps = append(steps, NewRunRowStep(step))
+	}
 	return RunRowResult{
+		Position:     row.Position,
+		Steps:        steps,
 		Outcome:      row.Outcome.String(),
 		RequestId:    row.RequestID,
 		AliasId:      row.AliasID,
@@ -76,7 +84,13 @@ func (r *RunRowResult) ToEntity() entity.RunRowResult {
 	for _, entry := range r.Console {
 		console = append(console, entry.ToEntity())
 	}
+	var steps []entity.RunRowStep
+	for _, step := range r.Steps {
+		steps = append(steps, step.ToEntity())
+	}
 	return entity.RunRowResult{
+		Position:     r.Position,
+		Steps:        steps,
 		Outcome:      runrowoutcome.GetRunRowOutcome(r.Outcome),
 		RequestID:    r.RequestId,
 		AliasID:      r.AliasId,

@@ -17,10 +17,12 @@ type RunRowResult struct {
 	Tests           []RunTestResult `json:"tests"`
 	ScriptErrors    []ScriptError   `json:"script_errors"`
 	Console         []ConsoleEntry  `json:"console"`
+	Steps           []RunRowStep    `json:"steps,omitempty"`
 	DurationMs      int64           `json:"duration_ms"`
 	SizeBytes       int64           `json:"size_bytes"`
 	Index           int             `json:"index"`
 	Iteration       int             `json:"iteration"`
+	Position        int             `json:"position,omitempty"`
 	Status          int             `json:"status"`
 }
 
@@ -52,6 +54,10 @@ func NewRunRowResult(row entity.RunRowResult) RunRowResult {
 		Console:      NewConsoleEntries(row.Console),
 		SentRequest:  NewRunSentRequest(row.SentRequest),
 		Error:        row.Error,
+		Position:     row.Position,
+	}
+	if len(row.Steps) > 0 {
+		result.Steps = NewRunRowSteps(row.Steps)
 	}
 	if row.KeepsResponse() {
 		result.ResponseBodyUrl = ResponseBodyRoute + "/" + row.ResponseKey
