@@ -6,8 +6,6 @@ import (
 	"github.com/brienze1/xenon/internal/domain/entity"
 )
 
-// rowObserver keeps the live state of a functional run's running row and publishes each change; it stops
-// following the row once the run is stopped, so the row keeps the step it stopped at.
 type rowObserver struct {
 	ctx      context.Context
 	executor *runExecutor
@@ -52,7 +50,6 @@ func (o *rowObserver) logged(entry entity.ConsoleEntry) {
 	o.live(func(live *entity.RunRowLive) { live.Log(entry) })
 }
 
-// stopped is the live state of the row when the run stopped.
 func (o *rowObserver) stopped() *entity.RunRowLive {
 	if o == nil {
 		return nil
@@ -61,7 +58,7 @@ func (o *rowObserver) stopped() *entity.RunRowLive {
 	if !found {
 		return nil
 	}
-	return active.Progress.Live
+	return active.LiveRow()
 }
 
 func (o *rowObserver) live(change func(*entity.RunRowLive)) {

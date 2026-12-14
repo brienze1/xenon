@@ -6,7 +6,6 @@ import (
 	"github.com/brienze1/xenon/internal/domain/enums/runstepstate"
 )
 
-// RunRowStep is one script or the request itself in the steps of a running row.
 type RunRowStep struct {
 	Phase     enums.RunStepPhase
 	OwnerKind enums.ScriptOwnerKind

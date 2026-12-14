@@ -167,8 +167,6 @@ func (l *RunRowLive) append(step int, check RunCheck) int {
 	return len(l.Steps[step].Checks) - 1
 }
 
-// follow moves the running marker of a running step: the pm.sendRequest in flight, else the first waiting check
-// after the last resolved one.
 func (l *RunRowLive) follow(step int) {
 	if l.Steps[step].State != runstepstate.Running {
 		return

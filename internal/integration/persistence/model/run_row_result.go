@@ -20,12 +20,12 @@ type RunRowResult struct {
 	Tests        []RunTestResult   `json:"tests"`
 	ScriptErrors []RunScriptError  `json:"script_errors"`
 	Console      []RunConsoleEntry `json:"console"`
+	Steps        []RunRowStep      `json:"steps,omitempty"`
 	DurationMs   int64             `json:"duration_ms"`
 	SizeBytes    int64             `json:"size_bytes"`
 	Index        int               `json:"index"`
 	Iteration    int               `json:"iteration"`
 	Position     int               `json:"position,omitempty"`
-	Steps        []RunRowStep      `json:"steps,omitempty"`
 	Status       int               `json:"status"`
 }
 

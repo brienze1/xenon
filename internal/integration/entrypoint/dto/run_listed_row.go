@@ -3,10 +3,10 @@ package dto
 import "github.com/brienze1/xenon/internal/domain/entity"
 
 type RunListedRow struct {
+	State string `json:"state"`
 	RunPlannedRow
-	State       string `json:"state"`
-	Iteration   int    `json:"iteration"`
-	ResultIndex int    `json:"result_index"`
+	Iteration   int `json:"iteration"`
+	ResultIndex int `json:"result_index"`
 }
 
 func NewRunListedRow(row entity.RunListedRow) RunListedRow {

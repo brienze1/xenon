@@ -4,6 +4,7 @@ import { useWorkspacesStore } from '@/features/workspaces/store'
 import { AppError, toAppError } from '@/platform/errors'
 import {
   runResponseKey,
+  type Run,
   type RunConfig,
   type RunExportFormat,
   type RunFinishedEvent,
@@ -120,6 +121,20 @@ interface RunnerState {
   restoreActive: () => Promise<void>
   dismissNotice: () => void
   reset: () => void
+}
+
+/** A live update inside the running row only patches its progress; a row that starts or ends, or a status change, re-reads the run. */
+function crossesRowBoundary(shown: Run, event: RunProgressEvent): boolean {
+  const before = shown.progress
+  const after = event.progress
+  return (
+    shown.status !== event.status ||
+    before.completed !== after.completed ||
+    before.iteration !== after.iteration ||
+    before.position !== after.position ||
+    before.currentRow !== after.currentRow ||
+    before.rowStartedAt !== after.rowStartedAt
+  )
 }
 
 function blankTarget(view: RunnerView = 'setup'): RunnerTarget {
@@ -645,10 +660,11 @@ export const useRunnerStore = create<RunnerState>()((set, get) => {
         }
         return
       }
-      if (target.run?.id === event.runId) {
+      const shown = target.run?.id === event.runId ? target.run : null
+      if (shown) {
         patch(event.itemId, (current) => (current.run ? { run: { ...current.run, status: event.status, progress: event.progress } } : {}))
       }
-      if (event.type === 'functional' || target.run?.id !== event.runId) {
+      if (!shown || (event.type === 'functional' && crossesRowBoundary(shown, event))) {
         void refreshRun(event.itemId, event.runId)
       }
     },

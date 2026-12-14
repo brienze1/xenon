@@ -109,7 +109,7 @@ describe('RunResults', () => {
       .map((item) => (item.querySelector('p') ? item.textContent : within(item).getAllByRole('button')[1]!.textContent))
     expect(lines).toEqual(['Iteration 1 2', 'Login', 'Get order', 'Iteration 2 2', 'Login', 'Get order'])
     const filters = screen.getByRole('group', { name: 'Filter results' })
-    expect(within(filters).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['All 4', 'Passed 1', 'Failed 2', 'Skipped 1'])
+    expect(within(filters).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['All 4', 'Passed 1', 'Failed 2', 'Skipped 1', 'Pending 0'])
     await userEvent.click(within(filters).getByRole('button', { name: 'Failed 2' }))
     expect(within(filters).getByRole('button', { name: 'Failed 2' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(results()).getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Failed', 'Cancelled'])
@@ -329,5 +329,89 @@ describe('RunResults', () => {
       expect(item).toHaveAttribute('data-index')
       expect(item.style.height).toBe('')
     }
+  })
+
+  describe('a live run', () => {
+    const planned = { number: 1, method: 'GET', aliasName: '', folderPath: [] }
+    const listed = (iteration: number, position: number, state: 'executed' | 'running' | 'pending' | 'not_run', resultIndex = -1) => ({ ...planned, name: `R${position}`, iteration, position, state, resultIndex })
+    const live = {
+      steps: [
+        { phase: 'pre_request' as const, ownerKind: 'collection', ownerName: 'Shop', state: 'passed' as const, checks: [] },
+        { phase: 'request' as const, ownerKind: '', ownerName: '', state: 'passed' as const, checks: [] },
+        {
+          phase: 'post_response' as const,
+          ownerKind: 'request',
+          ownerName: 'R1',
+          state: 'running' as const,
+          checks: [
+            ...['a', 'b', 'c', 'd', 'e'].map((label) => ({ kind: 'test' as const, label, state: 'passed' as const, error: '', expected: true })),
+            { kind: 'send_request' as const, label: 'GET https://x/f', state: 'running' as const, error: '', expected: true },
+            ...['g', 'h', 'i', 'j'].map((label) => ({ kind: 'test' as const, label, state: 'waiting' as const, error: '', expected: true })),
+          ],
+        },
+      ],
+      console: [consoleEntry('c1', 'shop pre')],
+      earlierConsole: 2,
+    }
+    function liveRun() {
+      return run({
+        status: 'running',
+        rows: [runRow(0, { name: 'R0', outcome: 'passed', position: 0 })],
+        listing: [listed(0, 0, 'executed', 0), listed(0, 1, 'running'), listed(0, 2, 'pending'), listed(1, 0, 'pending'), listed(1, 1, 'pending'), listed(1, 2, 'pending')],
+        progress: { ...run().progress, position: 1, rowStartedAt: new Date(Date.now() - 3000).toISOString(), live },
+      })
+    }
+
+    it('lists every planned row with its state label, and counts Pending as the running and pending rows', async () => {
+      const shown = seed(liveRun())
+      render(<RunResults itemId="c1" run={shown} slots={slots} />)
+      expect(within(results()).getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Passed', 'Running', 'Pending', 'Pending', 'Pending', 'Pending'])
+      const filters = screen.getByRole('group', { name: 'Filter results' })
+      expect(within(filters).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['All 6', 'Passed 1', 'Failed 0', 'Skipped 0', 'Pending 5'])
+      await userEvent.click(within(filters).getByRole('button', { name: 'Pending 5' }))
+      expect(within(results()).getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Running', 'Pending', 'Pending', 'Pending', 'Pending'])
+    })
+
+    it('expands the running row to its live steps, checks and console, without a live region', async () => {
+      const shown = seed(liveRun())
+      const { container } = render(<RunResults itemId="c1" run={shown} slots={slots} />)
+      await userEvent.click(within(results()).getByRole('button', { name: 'Details of R1' }))
+      const checks = screen.getByRole('list', { name: 'Checks of R1 · Post-response' })
+      const states = within(checks).getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))
+      expect(states.filter((state) => state === 'Passed')).toHaveLength(5)
+      expect(states.filter((state) => state === 'Running')).toHaveLength(1)
+      expect(states.filter((state) => state === 'Waiting')).toHaveLength(4)
+      expect(screen.getByText('2 earlier lines')).toBeInTheDocument()
+      expect(screen.getByText('shop pre')).toBeInTheDocument()
+      expect(container.querySelector('[aria-live]')).toBeNull()
+    })
+
+    it('opens the running row’s detail as Running…', async () => {
+      const shown = seed(liveRun())
+      render(<RunResults itemId="c1" run={shown} slots={slots} />)
+      await userEvent.click(within(results()).getByRole('button', { name: 'R1' }))
+      expect(within(screen.getByRole('complementary', { name: 'R1 details' })).getByRole('status')).toHaveTextContent('Running…')
+    })
+
+    it('shows a stopped run’s rows that never ran as Not run, and the stopped row’s steps', async () => {
+      const stopped = run({
+        status: 'stopped',
+        rows: [runRow(0, { name: 'R0', outcome: 'cancelled', steps: [{ phase: 'request', ownerKind: '', ownerName: '', state: 'stopped', checks: [] }] })],
+        listing: [listed(0, 0, 'executed', 0), listed(0, 1, 'not_run'), listed(0, 2, 'not_run')],
+      })
+      render(<RunResults itemId="c1" run={seed(stopped)} slots={slots} />)
+      expect(within(results()).getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Cancelled', 'Not run', 'Not run'])
+      await userEvent.click(within(screen.getByRole('group', { name: 'Filter results' })).getByRole('button', { name: 'Pending 0' }))
+      expect(screen.getByText('No results match this filter.')).toBeInTheDocument()
+      await userEvent.click(within(screen.getByRole('group', { name: 'Filter results' })).getByRole('button', { name: 'All 3' }))
+      await userEvent.click(within(results()).getByRole('button', { name: 'Details of R0' }))
+      expect(within(screen.getByRole('list', { name: 'Steps' })).getByText('Stopped here')).toBeInTheDocument()
+    })
+
+    it('renders only the visible window of a 10,000-row listing', () => {
+      const listing = Array.from({ length: 10000 }, (_, index) => listed(Math.floor(index / 100), index % 100, 'pending'))
+      render(<RunResults itemId="c1" run={seed(run({ status: 'running', rows: [], listing }))} slots={slots} />)
+      expect(within(results()).getAllByRole('listitem').length).toBeLessThan(100)
+    })
   })
 })

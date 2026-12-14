@@ -10,7 +10,7 @@ import type { MissingSecrets, SendConfirmation } from '@/platform/services/reque
 export type RunnerView = 'setup' | 'results' | 'runs'
 
 /** The results filter chips (FR-034). */
-export type ResultFilter = 'all' | 'passed' | 'failed' | 'skipped'
+export type ResultFilter = 'all' | 'passed' | 'failed' | 'skipped' | 'pending'
 
 export type RunnerStatus = 'idle' | 'loading' | 'ready'
 

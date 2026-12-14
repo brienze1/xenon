@@ -9,7 +9,6 @@ type RunPlannedRow struct {
 	Number     int
 }
 
-// NewRunPlannedRows snapshots the rows a functional run plays in each iteration, in order.
 func NewRunPlannedRows(rows []RunPlanRow) []RunPlannedRow {
 	planned := make([]RunPlannedRow, 0, len(rows))
 	for position, row := range rows {

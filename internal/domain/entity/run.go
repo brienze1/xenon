@@ -84,6 +84,10 @@ func (r *Run) IsActive() bool {
 	return r.Status == runstatus.Running || r.Status == runstatus.Paused
 }
 
+func (r *Run) LiveRow() *RunRowLive {
+	return r.Progress.Live
+}
+
 func (r *Run) IsPaused() bool {
 	return r.Status == runstatus.Paused
 }
@@ -148,7 +152,6 @@ func (r *Run) Starting(row RunPlanRow, position, iteration int, at time.Time) {
 	r.Progress.ElapsedMs = r.elapsed(at)
 }
 
-// Continue records where the current iteration continues after a row.
 func (r *Run) Continue(position int) {
 	r.Progress.Position = position
 }

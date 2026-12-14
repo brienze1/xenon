@@ -1,4 +1,4 @@
-import type { RunRowOutcome, RunStatus, RunType } from '@/platform/mappers/runner'
+import type { RunCheckState, RunRowOutcome, RunRowState, RunStatus, RunStepPhase, RunStepState, RunType } from '@/platform/mappers/runner'
 
 export const STATUS_LABELS: Record<RunStatus, string> = {
   running: 'Running',
@@ -25,4 +25,28 @@ export const FINISHED_LABELS: Record<RunStatus, string> = {
   completed: 'completed',
   stopped: 'stopped',
   stopped_on_error: 'stopped on error',
+}
+
+/** The listing states of a row that has no outcome yet. */
+export const STATE_LABELS: Record<Exclude<RunRowState, 'executed'>, string> = { pending: 'Pending', running: 'Running', not_run: 'Not run' }
+
+export const PHASE_LABELS: Record<RunStepPhase, string> = { pre_request: 'Pre-request', request: 'Request', post_response: 'Post-response' }
+
+export const STEP_STATE_LABELS: Record<RunStepState, string> = {
+  waiting: 'Waiting',
+  running: 'Running',
+  passed: 'Passed',
+  failed: 'Failed',
+  not_run: 'Not run',
+  stopped: 'Stopped here',
+}
+
+export const CHECK_STATE_LABELS: Record<RunCheckState, string> = {
+  waiting: 'Waiting',
+  running: 'Running',
+  passed: 'Passed',
+  failed: 'Failed',
+  skipped: 'Skipped',
+  done: 'Done',
+  not_run: 'Not run',
 }

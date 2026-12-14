@@ -49,10 +49,6 @@ func (c RunCheck) isTest() bool {
 	return c.Kind == runcheckkind.Test
 }
 
-func (c RunCheck) isLiteral() bool {
-	return c.LiteralName != "" || c.URL != ""
-}
-
 func (c RunCheck) isUnmatched() bool {
 	return c.Expected && (c.State == runcheckstate.Waiting || c.State == runcheckstate.Running && !c.inFlight)
 }

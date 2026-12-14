@@ -23,6 +23,7 @@ func (w *scriptRunnerWebservice) Scan(ctx context.Context, script entity.ScriptR
 
 	scan := entity.ScriptScan{Calls: []entity.ScannedCall{}}
 	if strings.TrimSpace(script.Text) == "" {
+		logger.Debug(ctx, "Finished", map[string]any{"script": script.Label(), "calls": 0})
 		return scan
 	}
 	program, err := parser.ParseFile(nil, scriptFile, wrap(script.Text), 0)

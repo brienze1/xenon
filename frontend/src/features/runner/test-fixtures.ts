@@ -48,7 +48,7 @@ export function runPlan(extra: Partial<RunPlan> = {}): RunPlan {
 }
 
 export function runProgress(extra: Partial<RunProgress> = {}): RunProgress {
-  return { currentRow: 1, currentName: 'Login', iteration: 0, completed: 1, planned: 2, testsPassed: 1, testsFailed: 0, elapsedMs: 1200, metrics: null, ...extra }
+  return { currentRow: 1, currentName: 'Login', iteration: 0, completed: 1, planned: 2, testsPassed: 1, testsFailed: 0, elapsedMs: 1200, metrics: null, position: 0, rowStartedAt: '', live: null, ...extra }
 }
 
 export function runSummary(extra: Partial<RunSummary> = {}): RunSummary {
@@ -108,6 +108,8 @@ export function runRow(index: number, extra: Partial<RunRowResult> = {}): RunRow
     sentRequest: { method: 'GET', url: `https://api.test/${index + 1}`, headers: [], body: '' },
     error: '',
     responseBodyUrl: '',
+    position: index,
+    steps: [],
     ...extra,
   }
 }
@@ -127,6 +129,8 @@ export function run(extra: Partial<Run> = {}): Run {
     rows: [runRow(0, { name: 'Login', method: 'POST' }), runRow(1, { name: 'Get order', outcome: 'failed', status: 500 })],
     performance: null,
     notices: [],
+    planned: [],
+    listing: [],
     ...extra,
   }
 }

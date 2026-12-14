@@ -93,3 +93,31 @@ export function RunRowDetail({ runId, row, response, onClose }: RunRowDetailProp
     </aside>
   )
 }
+
+interface RunningRowDetailProps {
+  name: string
+  method: string
+  onClose: () => void
+}
+
+/** FR-009: the detail of the running row, until it finishes. */
+export function RunningRowDetail({ name, method, onClose }: RunningRowDetailProps) {
+  return (
+    <aside className={styles.detail} aria-label={`${name} details`}>
+      <header className={styles.header}>
+        <h3 className={styles.title} translate="no">
+          {name}
+        </h3>
+        <IconButton label="Close details" onClick={onClose}>
+          {CLOSE_GLYPH}
+        </IconButton>
+      </header>
+      <p className={styles.line}>
+        <MethodBadge method={method} />
+      </p>
+      <p role="status" className={styles.note}>
+        Running…
+      </p>
+    </aside>
+  )
+}

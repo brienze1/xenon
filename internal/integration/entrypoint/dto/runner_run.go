@@ -4,9 +4,9 @@ import "github.com/brienze1/xenon/internal/domain/entity"
 
 // RunnerRun is a run as the Runner tab reads it: the run with its planned rows and their listing.
 type RunnerRun struct {
-	Run
 	Planned []RunPlannedRow `json:"planned"`
 	Listing []RunListedRow  `json:"listing"`
+	Run
 }
 
 func NewRunnerRun(run entity.Run) RunnerRun {

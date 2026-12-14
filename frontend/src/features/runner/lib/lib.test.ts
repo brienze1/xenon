@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '@/platform/mappers/tree'
-import { planRow, runConfig, runRow } from '@/features/runner/test-fixtures'
+import { planRow, run, runConfig, runRow } from '@/features/runner/test-fixtures'
 import { curvePoints, defaultParam, usersAt, withProfileKind, withUsersAndDuration } from './load-profile'
-import { filterCounts, isRunInProgress, matchesFilter, resultItems } from './results'
+import { filterCounts, isRunInProgress, listedResults, matchesFilter, resultItems, runningItemIndex } from './results'
 import { chooseAlias, configWithRows, moveRow, resetRows, selectedCount, selectionState, setAllSelected, toggleRow } from './run-order'
 
 function node(id: string, kind: TreeNode['kind'], children: TreeNode[] = []): TreeNode {
@@ -91,14 +91,33 @@ describe('results', () => {
     runRow(3, { outcome: 'cancelled', iteration: 1 }),
     runRow(4, { outcome: 'skipped', iteration: 1 }),
   ]
+  const results = listedResults(run({ rows }))
 
-  it('filters per FR-034 and counts each filter', () => {
-    expect(rows.filter((row) => matchesFilter(row, 'failed')).map((row) => row.index)).toEqual([1, 2, 3])
-    expect(filterCounts(rows)).toEqual({ all: 5, passed: 1, failed: 3, skipped: 1 })
+  it('lists the executed rows of a run without planned rows, and filters per FR-025', () => {
+    expect(results.filter((result) => matchesFilter(result, 'failed')).map((result) => result.index)).toEqual([1, 2, 3])
+    expect(filterCounts(results)).toEqual({ all: 5, passed: 1, failed: 3, skipped: 1, pending: 0 })
   })
 
   it('groups the filtered rows by iteration', () => {
-    expect(resultItems(rows, 'failed').map((item) => (item.kind === 'iteration' ? `#${item.iteration}:${item.count}` : item.row.index))).toEqual(['#0:2', 1, 2, '#1:1', 3])
+    expect(resultItems(results, 'failed').map((item) => (item.kind === 'iteration' ? `#${item.iteration}:${item.count}` : item.result.index))).toEqual(['#0:2', 1, 2, '#1:1', 3])
+  })
+
+  it('lists a live run from its listing: All counts every state, Pending is the running and pending rows', () => {
+    const planned = { number: 1, method: 'GET', aliasName: '', folderPath: [] }
+    const listed = (iteration: number, position: number, state: 'executed' | 'running' | 'pending' | 'not_run', resultIndex = -1) => ({ ...planned, name: `R${position}`, iteration, position, state, resultIndex })
+    const live = listedResults(
+      run({
+        status: 'running',
+        rows: [runRow(0, { outcome: 'passed' }), runRow(1, { outcome: 'failed', position: 2 })],
+        listing: [listed(0, 0, 'executed', 0), listed(0, 1, 'not_run'), listed(0, 2, 'executed', 1), listed(1, 0, 'running'), listed(1, 1, 'pending'), listed(1, 2, 'pending')],
+      }),
+    )
+    expect(live.map((result) => `${result.name}:${result.state}:${result.index}`)).toEqual(['R0:executed:0', 'R1:not_run:-1', 'R2:executed:1', 'R0:running:2', 'R1:pending:-1', 'R2:pending:-1'])
+    expect(filterCounts(live)).toEqual({ all: 6, passed: 1, failed: 1, skipped: 0, pending: 3 })
+    const items = resultItems(live, 'all')
+    expect(items.filter((item) => item.kind === 'iteration').map((item) => (item.kind === 'iteration' ? item.count : 0))).toEqual([3, 3])
+    expect(runningItemIndex(items)).toBe(5)
+    expect(new Set(items.map((item) => item.key)).size).toBe(items.length)
   })
 })
 

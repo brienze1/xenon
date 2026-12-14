@@ -69,7 +69,6 @@ func (e *execution) effects() entity.ScriptEffects {
 	return effects
 }
 
-// test hands each pm.test to the script context as it is recorded.
 func (e *execution) test(call goja.FunctionCall) goja.Value {
 	if e.finished || e.scope.Tests == nil {
 		return goja.Undefined()

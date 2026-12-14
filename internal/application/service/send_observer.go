@@ -2,7 +2,6 @@ package service
 
 import "github.com/brienze1/xenon/internal/domain/entity"
 
-// sendObserver follows the steps of a send as they happen: its scripts, the request and their checks.
 type sendObserver interface {
 	planned(steps []entity.RunRowStep)
 	stepStarted(step int)
