@@ -19,6 +19,7 @@ type Run struct {
 	Target          RunTarget       `json:"target"`
 	Config          RunConfig       `json:"config"`
 	Rows            []RunRowResult  `json:"rows"`
+	Planned         []RunPlannedRow `json:"planned,omitempty"`
 	Notices         []string        `json:"notices"`
 	Performance     *RunPerformance `json:"performance,omitempty"`
 	Progress        RunProgress     `json:"progress"`
@@ -31,7 +32,12 @@ func NewRun(run entity.Run) Run {
 	for _, row := range run.Rows {
 		rows = append(rows, NewRunRowResult(row))
 	}
+	planned := make([]RunPlannedRow, 0, len(run.Planned))
+	for _, row := range run.Planned {
+		planned = append(planned, NewRunPlannedRow(row))
+	}
 	return Run{
+		Planned:         planned,
 		Version:         runVersion,
 		Id:              run.ID,
 		Status:          run.Status.String(),
@@ -54,7 +60,12 @@ func (r *Run) ToEntity(localId string) entity.Run {
 	for _, row := range r.Rows {
 		rows = append(rows, row.ToEntity())
 	}
+	planned := make([]entity.RunPlannedRow, 0, len(r.Planned))
+	for _, row := range r.Planned {
+		planned = append(planned, row.ToEntity())
+	}
 	return entity.Run{
+		Planned:         planned,
 		ID:              r.Id,
 		Status:          runstatus.GetRunStatus(r.Status),
 		StartedAt:       r.StartedAt,

@@ -26,7 +26,9 @@ func (r sendRun) Send(ctx context.Context, request entity.Request, scopes entity
 	resolved, _ := usecase.ResolveRequestVariables(request, nil, variables, r.dynamic(ctx))
 	effective := usecase.ResolveEffectiveRequest(resolved, nil, r.root).WithCookieJar(r.jarId)
 	effective = effective.WithAutoHeaders(usecase.ComputeAutoHeaders(effective, r.appVersion, r.pipeline.cookies.header(ctx, r.jarId, effective)))
+	check := r.observe.requestStarted(r.step, effective.Method, effective.URL)
 	response := r.pipeline.sendHttpRequest.Send(ctx, effective).WithMaskedValues(r.secrets)
+	r.observe.requestFinished(r.step, check, response.Error != nil)
 	sent := entity.NewSentNestedRequest(effective, response)
 	r.log(ctx, r.requestEntry(effective, response, true).WithSecretsMasked(r.mask(append(slices.Clone(r.secrets), variables.SecretValues()...))))
 
@@ -59,6 +61,7 @@ func (r sendRun) run(ctx context.Context, requestId string, scopes entity.Script
 	}
 	child := r
 	child.depth++
+	child.observe = unobservedSend{}
 	execution := entity.NewSendExecution(idutils.NewUlid())
 	execution.Start(*request, scopes, cloneVault(r.scopes.vault))
 	if err := child.execute(ctx, "", *request, ancestors, request.ScriptOwners(ancestors), &execution); err != nil {

@@ -10,7 +10,7 @@ type RunnerController interface {
 	Plan(ctx context.Context, request dto.RunTargetReference) (*dto.RunPlan, error)
 	SavePreferences(ctx context.Context, request dto.SaveRunnerPreferences) error
 	Start(ctx context.Context, request dto.StartRun) (*dto.RunSummaryView, error)
-	Get(ctx context.Context, request dto.RunReference) (*dto.Run, error)
+	Get(ctx context.Context, request dto.RunReference) (*dto.RunnerRun, error)
 	List(ctx context.Context, request dto.RunTargetReference) ([]dto.RunSummaryView, error)
 	Active(ctx context.Context, request dto.WorkspaceReference) ([]dto.RunSummaryView, error)
 	Pause(ctx context.Context, request dto.RunReference) (*dto.RunSummaryView, error)

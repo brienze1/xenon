@@ -12,6 +12,7 @@ type sendPipeline struct {
 	findRequest           usecase.FindRequest
 	findAppSettings       usecase.FindAppSettings
 	runScript             usecase.RunScript
+	scanScript            usecase.ScanScript
 	sendHttpRequest       usecase.SendHttpRequest
 	saveResponse          usecase.SaveResponse
 	registerKnownSecrets  usecase.RegisterKnownSecrets
@@ -48,6 +49,7 @@ func newSendPipeline(
 	publishVariableEvent usecase.PublishVariableEvent,
 	findAppSettings usecase.FindAppSettings,
 	runScript usecase.RunScript,
+	scanScript usecase.ScanScript,
 	appendConsoleEntries usecase.AppendConsoleEntries,
 	clearConsole usecase.ClearConsole,
 	publishConsoleEntries usecase.PublishConsoleEntries,
@@ -85,6 +87,7 @@ func newSendPipeline(
 		findRequest:           findRequest,
 		findAppSettings:       findAppSettings,
 		runScript:             runScript,
+		scanScript:            scanScript,
 		sendHttpRequest:       sendHttpRequest,
 		saveResponse:          saveResponse,
 		registerKnownSecrets:  registerKnownSecrets,
@@ -155,6 +158,14 @@ func (p *sendPipeline) scriptOwners(ctx context.Context, root string, request en
 		return nil, err
 	}
 	return request.WithScriptsOf(stored.Version(aliasId)).ScriptOwners(ancestors), nil
+}
+
+func (p *sendPipeline) scanned(ctx context.Context, chain []entity.ScriptRef) []entity.ScriptScanned {
+	scanned := make([]entity.ScriptScanned, 0, len(chain))
+	for _, script := range chain {
+		scanned = append(scanned, entity.ScriptScanned{Script: script, Scan: p.scanScript.Scan(ctx, script)})
+	}
+	return scanned
 }
 
 func (p *sendPipeline) alias(ctx context.Context, root, requestId, aliasId string) (entity.RequestAlias, error) {

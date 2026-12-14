@@ -103,7 +103,7 @@ func encodeRunExport(run entity.Run, format enums.RunExportFormat) ([]byte, erro
 	if format == runexportformat.Junit {
 		return encodeRunJunit(run)
 	}
-	data, err := json.MarshalIndent(model.NewRun(run), "", "  ")
+	data, err := json.MarshalIndent(model.NewRun(run.Exported()), "", "  ")
 	if err != nil {
 		return nil, errs.FileError(err, "EXP-25500")
 	}

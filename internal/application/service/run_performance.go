@@ -104,7 +104,7 @@ func (e *runExecutor) loopUser(ctx context.Context, run *performanceRun, user *v
 			if user.isRetired() || ctx.Err() != nil {
 				return
 			}
-			ran := e.runRow(ctx, &user.run, 0, pass, row)
+			ran := e.runRow(ctx, &user.run, rowAt{iteration: pass, position: index}, row)
 			if ctx.Err() != nil {
 				return
 			}

@@ -211,6 +211,7 @@
         async: assertion.async,
         error: assertion.error ? errorMessage(assertion.error) : null
       });
+      host.test(JSON.stringify(tests[tests.length - 1]));
     };
     const create = (name, skipped) => ({ name: String(name), async: false, skipped: Boolean(skipped), passed: true, error: null, index: assertionIndex++ });
     const fail = (assertion, error) => {

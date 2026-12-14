@@ -544,3 +544,18 @@ func TestLocalZoneName(t *testing.T) {
 		t.Errorf("an unknown TZ falls back: %q", got)
 	}
 }
+
+func TestPmTestStreamsEachTestAsItIsRecorded(t *testing.T) {
+	streamed := make([]entity.TestResult, 0)
+	scope := entity.ScriptContext{Tests: func(test entity.TestResult) { streamed = append(streamed, test) }}
+	text := `pm.test("a", function () {}); pm.test("b", function () { throw new Error("boom") }); pm.test.skip("c")`
+
+	result := NewScriptRunnerWebservice().Run(context.Background(), script(text), scope, nil, nil, entity.DefaultAppSettings())
+
+	if len(streamed) != 3 || len(result.Tests) != 3 {
+		t.Fatalf("streamed = %+v, tests = %+v", streamed, result.Tests)
+	}
+	if !streamed[0].IsPassed() || !streamed[1].IsFailed() || streamed[1].ErrorMessage != "boom" || !streamed[2].IsSkipped() || streamed[2].Name != "c" {
+		t.Errorf("streamed = %+v", streamed)
+	}
+}

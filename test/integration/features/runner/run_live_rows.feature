@@ -118,6 +118,7 @@ Feature: A functional run lists every planned row live, with the running one and
   @row_start_published
   Scenario: The running row is published when it starts, before it finishes
     Given the "GET" requests to "/a" respond after 1500ms
+    And the "GET" requests to "/b" respond after 500ms
     When I call "RunnerService.Start" with
       """
       { "local_id": "{{Acme.local_id}}", "item_id": "{{live}}", "config": { "type": "functional", "rows": [{ "request_id": "{{a}}", "alias_id": "", "selected": true }, { "request_id": "{{b}}", "alias_id": "", "selected": true }], "functional": { "iterations": 1, "data_file": "", "delay_ms": 0, "persist_responses": false, "disable_logs": false, "stop_on_error": false, "keep_variable_values": true, "skip_stored_cookies": false, "save_cookies": false }, "environment_id": "" } }

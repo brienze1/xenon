@@ -24,17 +24,20 @@ type RunRowResult struct {
 	Tests        []TestResult
 	ScriptErrors []ScriptError
 	Console      []ConsoleEntry
+	Steps        []RunRowStep
 	DurationMs   int64
 	SizeBytes    int64
 	Index        int
 	Iteration    int
+	Position     int
 	Status       int
 }
 
-func NewRunRowResult(index, iteration int, row RunPlanRow) RunRowResult {
+func NewRunRowResult(index, iteration, position int, row RunPlanRow) RunRowResult {
 	return RunRowResult{
 		Index:        index,
 		Iteration:    iteration,
+		Position:     position,
 		RequestID:    row.RequestID,
 		AliasID:      row.AliasID,
 		Name:         row.Name,
@@ -98,6 +101,15 @@ func (r RunRowResult) Failed(message string) RunRowResult {
 
 func (r RunRowResult) Cancelled() RunRowResult {
 	r.Outcome = runrowoutcome.Cancelled
+	return r
+}
+
+// CancelledAt is a row cancelled mid-way, keeping its steps as they stood when the run stopped.
+func (r RunRowResult) CancelledAt(live *RunRowLive) RunRowResult {
+	r = r.Cancelled()
+	if live != nil {
+		r.Steps = live.StoppedSteps()
+	}
 	return r
 }
 

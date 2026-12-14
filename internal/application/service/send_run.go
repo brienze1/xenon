@@ -15,6 +15,7 @@ import (
 
 type sendRun struct {
 	pipeline   *sendPipeline
+	observe    sendObserver
 	scopes     *requestScopes
 	caller     *entity.ScriptRef
 	token      *entity.OAuth2Token
@@ -30,29 +31,41 @@ type sendRun struct {
 	runContext entity.RunContext
 	settings   entity.AppSettings
 	depth      int
+	step       int
 }
 
 func (r sendRun) execute(ctx context.Context, tabId string, request entity.Request, ancestors []entity.Collection, owners []entity.ScriptOwner, execution *entity.SendExecution) error {
 	location := request.Location(ancestors)
-	r.runScripts(ctx, execution, request, location, usecase.CollectScriptChain(owners, scriptphase.PreRequest))
-	if execution.ShouldSend() {
-		if err := r.send(ctx, tabId, request, ancestors, execution); err != nil {
-			return err
-		}
+	pre := usecase.CollectScriptChain(owners, scriptphase.PreRequest)
+	r.runScripts(ctx, execution, request, location, pre, 0)
+	requestStep := len(pre)
+	if !execution.ShouldSend() {
+		r.observe.skipRest(requestStep)
+		return nil
 	}
-	if execution.RunsPostScripts() {
-		r.runScripts(ctx, execution, request, location, usecase.CollectScriptChain(owners, scriptphase.PostResponse))
+	r.observe.stepStarted(requestStep)
+	if err := r.send(ctx, tabId, request, ancestors, execution); err != nil {
+		return err
 	}
+	r.observe.stepFinished(requestStep, !execution.RunsPostScripts(), nil)
+	if !execution.RunsPostScripts() {
+		r.observe.skipRest(requestStep + 1)
+		return nil
+	}
+	r.runScripts(ctx, execution, request, location, usecase.CollectScriptChain(owners, scriptphase.PostResponse), requestStep+1)
 	return nil
 }
 
-func (r sendRun) runScripts(ctx context.Context, execution *entity.SendExecution, request entity.Request, location []string, chain []entity.ScriptRef) {
-	for _, script := range chain {
+func (r sendRun) runScripts(ctx context.Context, execution *entity.SendExecution, request entity.Request, location []string, chain []entity.ScriptRef, firstStep int) {
+	for offset, script := range chain {
+		step := firstStep + offset
+		r.observe.stepStarted(step)
 		before, vaultBefore := execution.Scopes, cloneVault(execution.Vault)
 		cookies := execution.ScriptCookies()
 		info := r.runContext.ScriptInfo(entity.NewScriptInfo(request.ID, request.Name, script.OwnerName, location))
 		base := entity.NewScriptContext(info, r.runContext.IterationData, cookies, cookies, r.dynamic(ctx), r.console(ctx, execution, script))
-		run := r.pipeline.runScript.Run(ctx, script, execution.ScriptContext(base), r.calledBy(script), r, r.settings)
+		base.Tests = r.tests(execution, step)
+		run := r.pipeline.runScript.Run(ctx, script, execution.ScriptContext(base), r.calledBy(script, step), r, r.settings)
 		mask := r.mask(r.secretsOf(execution))
 		execution.AddRun(run)
 		ids, ats := consoleStamps(run.ConsoleEntryCount())
@@ -61,7 +74,9 @@ func (r sendRun) runScripts(ctx context.Context, execution *entity.SendExecution
 			logger.Warn(ctx, err, "The variable changes of a script could not be saved", map[string]any{"script": script.Label()})
 			r.log(ctx, entity.NewConsoleErrorEntry(idutils.NewUlid(), r.sendId, entity.NewUnsavedVariablesError(script, err.Error()), timeutils.Now()).WithSecretsMasked(mask))
 		}
+		r.observe.stepFinished(step, run.HasFailed(), r.maskedTests(run.Tests, r.mask(r.secretsOf(execution))))
 		if run.StopsSend() {
+			r.observe.skipRest(step + 1)
 			return
 		}
 	}
@@ -208,9 +223,20 @@ func (r sendRun) requestEntry(request entity.EffectiveRequest, response entity.R
 	return entity.NewConsoleRequestEntry(idutils.NewUlid(), r.sendId, script, nested, request, response, timeutils.Now())
 }
 
-func (r sendRun) calledBy(script entity.ScriptRef) sendRun {
+func (r sendRun) calledBy(script entity.ScriptRef, step int) sendRun {
 	r.caller = &script
+	r.step = step
 	return r
+}
+
+func (r sendRun) tests(execution *entity.SendExecution, step int) entity.ScriptTestSink {
+	return func(test entity.TestResult) {
+		r.observe.testRecorded(step, r.maskedTests([]entity.TestResult{test}, r.mask(r.secretsOf(execution)))[0])
+	}
+}
+
+func (r sendRun) maskedTests(tests []entity.TestResult, mask func(string) (string, bool)) []entity.TestResult {
+	return entity.RunRowResult{Tests: tests}.WithSecretsMasked(mask).Tests
 }
 
 func (r sendRun) secretsOf(execution *entity.SendExecution) []string {

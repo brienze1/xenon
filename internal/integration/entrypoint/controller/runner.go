@@ -71,7 +71,7 @@ func (r *runner) Start(bindingCtx context.Context, request dto.StartRun) (respon
 	return &result, nil
 }
 
-func (r *runner) Get(bindingCtx context.Context, request dto.RunReference) (response *dto.Run, err error) {
+func (r *runner) Get(bindingCtx context.Context, request dto.RunReference) (response *dto.RunnerRun, err error) {
 	ctx := logger.GetContext(bindingCtx)
 	logger.Info(ctx, "Started", request)
 
@@ -93,7 +93,7 @@ func (r *runner) Get(bindingCtx context.Context, request dto.RunReference) (resp
 	if err != nil {
 		return nil, err
 	}
-	result := dto.NewRun(*run)
+	result := dto.NewRunnerRun(*run)
 
 	logger.Info(ctx, "Finished", result)
 	return &result, nil
