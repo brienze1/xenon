@@ -138,12 +138,14 @@ webservice/sandbox/pm.go / host.go         host.test → scope.Tests (normalized
 webservice/sandbox/shims/pm.js             record() calls host.test(JSON.stringify(entry))
 publisher/dto/run_progress.go              + position, row_started_at, live
 publisher/dto/run_row_live.go (new)        live / step / check DTOs (+ console via existing ConsoleEntry DTO)
-entrypoint/dto/run_progress.go             + position, row_started_at, live
+entrypoint/dto/run_progress.go             + position, row_started_at, live (omitempty)
 entrypoint/dto/run_row_live.go (new)       same shapes for RunnerService.Get
-entrypoint/dto/run.go                      + planned, listing
+entrypoint/dto/runner_run.go (new)         RunnerRun{Run (embedded); planned; listing}, returned by RunnerService.Get only
+entrypoint/controller/runner.go            Get returns dto.NewRunnerRun(*run)
+entrypoint/controller/mcp_runs.go          get maps dto.NewRun(run.Exported()) (MCP shape unchanged)
 entrypoint/dto/run_planned_row.go (new)
 entrypoint/dto/run_listed_row.go (new)
-entrypoint/dto/run_row_result.go           + position, steps
+entrypoint/dto/run_row_result.go           + position, steps (omitempty)
 persistence/model/run.go                   + planned (omitempty)
 persistence/model/run_planned_row.go (new)
 persistence/model/run_row_result.go        + position, steps (omitempty)
@@ -151,7 +153,8 @@ persistence/model/run_row_step.go (new)
 persistence/export_file.go                 encodeRunExport marshals model.NewRun(run.Exported())
 ```
 
-MCP DTOs (`entrypoint/dto/mcp_run*.go`) are untouched.
+MCP shares `dto.Run` with the binding (research R4). The binding-only `RunnerRun` wrapper and
+`Exported()` keep MCP output unchanged.
 
 **Infrastructure** (`internal/infra/`)
 

@@ -25,8 +25,9 @@ Each has a `Get…(string)` parser with an `unknown` fallback and a `_test.go`, 
 | `Planned` *(new)* | `[]RunPlannedRow` | Snapshot of `functionalRun.rows` at start. Empty for performance runs and for runs stored before XEN-026. |
 
 New methods:
-- `Exported() Run`: a copy with `Planned` cleared and each row's `Position`, `Steps` cleared. Used
-  by the JSON export (FR-023).
+- `Exported() Run`: a copy with `Planned` cleared, each row's `Position`, `Steps` cleared, and
+  `Progress.Position`, `RowStartedAt`, `Live` cleared. Used by the JSON export and the MCP `runs`
+  tool (FR-023).
 - `Starting(row, position, iteration, at)` *(changed signature)*: also sets
   `Progress.Position = position`, `Progress.RowStartedAt = at`, and
   `Progress.Live = NewRunRowLive()`.

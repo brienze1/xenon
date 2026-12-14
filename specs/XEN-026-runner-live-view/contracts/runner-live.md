@@ -47,7 +47,13 @@ and `publisher/dto/run_progress.go` (inside the `runner:progress` event → `pro
 
 Performance runs: `position` 0, `row_started_at` `""`, `live` null, emitted as today.
 
-## 2. `RunnerService.Get` → `Run` JSON
+## 2. `RunnerService.Get` → `RunnerRun` JSON (the `Run` fields, plus `planned` and `listing`)
+
+`RunnerRun` embeds `Run`, so its JSON is today's `Run` object with two more top-level keys.
+Inside the shared nested objects, the new keys (`rows[].position`, `rows[].steps`,
+`progress.position`, `progress.row_started_at`, `progress.live`) are **omitted when empty or
+zero**: a missing key means 0 / `""` / `[]` / `null`. The UI mapper applies those defaults.
+`runner:progress` (publisher DTO, §1) always sends them.
 
 ```jsonc
 {
@@ -65,8 +71,8 @@ Performance runs: `position` 0, `row_started_at` `""`, `live` null, emitted as t
   "rows": [
     {
       // existing row fields unchanged
-      "position": 0,                           // new: plan position of the executed row
-      "steps": []                              // new: only on a row cancelled mid-way (FR-021), else []
+      "position": 1,                           // new (omitempty): plan position of the executed row
+      "steps": [ /* … */ ]                     // new (omitempty): only on a row cancelled mid-way (FR-021)
     }
   ]
 }
@@ -83,7 +89,9 @@ A cancelled row's `steps` use the step shape above, with `checks: []`. The runni
 - **JSON export** (`RunnerService.Export`, format `json`): byte-for-byte the same shape as before
   XEN-026. No `planned`, no row `position`, no row `steps`.
 - **JUnit XML export**: unchanged (executed rows only).
-- **MCP `runs`** tool (`entrypoint/dto/mcp_run*.go`): unchanged. No `planned`, `listing` or `live`.
+- **MCP `runs`** tool (`controller/mcp_runs.go`): unchanged. It maps `dto.NewRun(run.Exported())`,
+  so it has no `planned`, `listing`, `steps`, `position`, `row_started_at` or `live` key, also for
+  an active run read mid-row.
 - **`runner:finished`**: unchanged.
 
 ## 4. Stored run file (`app-data/…/runs/<target>/<run>.json`, `model.Run`)

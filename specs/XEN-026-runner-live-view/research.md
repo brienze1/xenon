@@ -73,8 +73,17 @@ the functional run starter from the same `rows` the executor runs. `RunRowResult
   change.
 - The live fields of `RunProgress` (`Live`, `RowStartedAt`, `Position`) are **not** persisted.
   `model.RunProgress` stays as is. A finished run has no running row.
-- MCP: `entrypoint/dto/mcp_run*.go` maps its own fields. It does not add `planned`, `listing` or
-  `live`, so MCP output stays as today (FR-023).
+- MCP: the `runs get` tool returns the **same** `dto.Run` as `RunnerService.Get`
+  (`controller/mcp_runs.go`: `dto.NewRun(*run)`), so additions to `dto.Run` would leak into MCP.
+  To keep MCP output as today (FR-023):
+  - `planned` and `listing` live on a binding-only wrapper `dto.RunnerRun`, which embeds
+    `dto.Run` (JSON flattens the embedded fields). `RunnerService.Get` (`controller/runner.go`)
+    returns it. MCP keeps `dto.Run`.
+  - The additions inside nested shared DTOs (`RunRowResult.position`/`steps`,
+    `RunProgress.position`/`row_started_at`/`live`) are `omitempty`.
+  - The MCP controller maps `dto.NewRun(run.Exported())`. `Exported()` also clears
+    `Progress.Position`/`RowStartedAt`/`Live`, so no new key reaches MCP, even for a run read
+    mid-row.
 
 ## R5. Live `pm.test` results out of the sandbox
 
