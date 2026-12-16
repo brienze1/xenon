@@ -6,9 +6,10 @@ Feature: The running row shows its scripts, request, checks and console live
   While a functional row runs, "runner:progress" carries "progress.live": the row's steps in
   execution order (pre-request scripts collection → folder → request, the request, then the
   post-response scripts), each with a state, and under each script the pm.test and pm.sendRequest
-  calls it can reach, found in its source before it runs and listed as waiting. Calls in functions it
-  only defines are not listed. Checks resolve as they happen:
-  a literal name keeps its name, a dynamic one shows "Test #n" until it runs, calls the scan missed
+  calls it can reach, in the order it makes them, found before it runs and listed as waiting. Text it
+  evaluates from a variable is followed too, and the list is made again when the script starts. Calls
+  in functions it only defines are not listed. Checks resolve as they happen: a literal name keeps its
+  name, a partly known one shows "…" and an unknown one "Test #n" until it runs, calls the scan missed
   are appended, and listed calls that never run end as "not_run". Console lines of the row stream
   in "progress.live.console". Live text is masked like the finished row. Single sends never
   publish runner progress.
@@ -235,13 +236,14 @@ Feature: The running row shows its scripts, request, checks and console live
     And the last "runner:progress" event should contain the field "progress.live.steps.2.state" equal to "passed"
     And the last "runner:progress" event should contain the field "progress.live.steps.2.checks" equal to "[]"
     And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.0.label" equal to "GET {{api}}/slow"
-    And a "runner:progress" event with the field "progress.live.steps.4.checks.1.label" equal to "library ready" should have been emitted within 3000 ms
-    And a "runner:progress" event with the field "progress.live.steps.4.checks.2.state" equal to "done" should have been emitted within 1000 ms
+    And a "runner:progress" event with the field "progress.live.steps.4.checks.0.label" equal to "library ready" should have been emitted within 3000 ms
+    And a "runner:progress" event with the field "progress.live.steps.4.checks.1.state" equal to "done" should have been emitted within 1000 ms
     And the event "runner:finished" should have been emitted 0 times
     And the last "runner:progress" event should contain the field "progress.live.steps.2.checks" equal to "[]"
-    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.1.state" equal to "passed"
-    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.1.expected" equal to "false"
-    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.2.label" equal to "GET {{api}}/unused"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.0.state" equal to "passed"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.0.expected" equal to "true"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.1.label" equal to "GET {{api}}/unused"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.2.label" equal to "GET {{api}}/slow"
     And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 5000 ms
     And the last "runner:finished" event should contain the field "summary.tests_passed" equal to "2"
 
@@ -281,8 +283,8 @@ Feature: The running row shows its scripts, request, checks and console live
     Then the call should succeed
     And I save the response field "id" as "run"
     And a "runner:progress" event with the field "progress.live.steps.2.state" equal to "running" should have been emitted within 1000 ms
-    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.0.label" equal to "inner"
-    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.1.label" equal to "outer"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.0.label" equal to "outer"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.1.label" equal to "inner"
     And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.2.label" equal to "method"
     And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.3.label" equal to "callback"
     And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.4.label" equal to "immediate"
@@ -295,6 +297,150 @@ Feature: The running row shows its scripts, request, checks and console live
     Then the call should succeed
     And the response should contain the field "progress.live.steps.3.checks" array length equal to 7
     And the response field "progress.live.steps.3.checks" should contain 7 items with "state" equal to "waiting"
+    And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 5000 ms
+
+  @xen_028 @library_pending
+  Scenario: The checks a script reaches through a stored library are waiting before they run
+    Given I call "VariableService.SaveTable" with
+      """
+      { "local_id": "{{Acme.local_id}}", "scope": "globals", "rows": [ { "key": "library", "value": "(function () { const T = (name, fn) => pm.test(name, fn); const get = (path) => pm.sendRequest({ url: '{{api}}' + path, method: 'GET' }); const steps = {}; steps.build = async (kind) => { T('build ' + kind, () => {}); await get('/slow'); T(`built ${pm.response.code} ${kind}`, () => {}); }; steps.other = () => { T('never called', () => {}); }; globalThis.lib = steps; })();", "enabled": true } ] }
+      """
+    And the "GET" requests to "/slow" respond after 0ms
+    And the workspace file "acme/collections/live/inner/s.yaml" contains
+      """
+      xenon: 1
+      kind: request
+      id: {{s}}
+      name: S
+      method: GET
+      url: "{{api}}/s"
+      scripts:
+        postResponse: |
+          eval(pm.globals.get("library"));
+          await lib.build("campaign");
+          pm.test(pm.info.requestName + "!", () => {});
+      """
+    When I call "RunnerService.Start" with
+      """
+      { "local_id": "{{Acme.local_id}}", "item_id": "{{live}}", "config": { "type": "functional", "rows": [{ "request_id": "{{s}}", "alias_id": "", "selected": true }], "functional": { "iterations": 1, "data_file": "", "delay_ms": 0, "persist_responses": false, "disable_logs": false, "stop_on_error": false, "keep_variable_values": true, "skip_stored_cookies": false, "save_cookies": false }, "environment_id": "" } }
+      """
+    Then the call should succeed
+    And I save the response field "id" as "run"
+    And a "runner:progress" event with the field "progress.live.steps.2.state" equal to "running" should have been emitted within 1000 ms
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.0.label" equal to "build campaign"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.0.state" equal to "waiting"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.1.label" equal to "GET {{api}}/slow"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.2.label" equal to "built … campaign"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.2.expected" equal to "true"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.3.label" equal to "Test #3"
+    When I call "RunnerService.Get" with
+      """
+      { "local_id": "{{Acme.local_id}}", "run_id": "{{run}}" }
+      """
+    Then the call should succeed
+    And the response should contain the field "progress.live.steps.3.checks" array length equal to 4
+    And the response field "progress.live.steps.3.checks" should contain 4 items with "state" equal to "waiting"
+    And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 5000 ms
+    And the last "runner:finished" event should contain the field "summary.tests_passed" equal to "4"
+
+  @xen_028 @library_loop
+  Scenario: A loop over a list written in the script lists its checks once per element
+    Given the workspace file "acme/collections/live/inner/s.yaml" contains
+      """
+      xenon: 1
+      kind: request
+      id: {{s}}
+      name: S
+      method: GET
+      url: "{{api}}/s"
+      scripts:
+        postResponse: |
+          const T = (name, fn) => pm.test(name, fn);
+          for (const [kind, ready] of [["p", true], ["e", false]]) {
+            T("campaign " + kind.toUpperCase(), () => {});
+            if (kind === "e") { T("excluded " + kind, () => {}); }
+          }
+      """
+    When I call "RunnerService.Start" with
+      """
+      { "local_id": "{{Acme.local_id}}", "item_id": "{{live}}", "config": { "type": "functional", "rows": [{ "request_id": "{{s}}", "alias_id": "", "selected": true }], "functional": { "iterations": 1, "data_file": "", "delay_ms": 0, "persist_responses": false, "disable_logs": false, "stop_on_error": false, "keep_variable_values": true, "skip_stored_cookies": false, "save_cookies": false }, "environment_id": "" } }
+      """
+    Then the call should succeed
+    And I save the response field "id" as "run"
+    And a "runner:progress" event with the field "progress.live.steps.2.state" equal to "running" should have been emitted within 1000 ms
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.0.label" equal to "campaign P"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.1.label" equal to "campaign E"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.2.label" equal to "excluded e"
+    And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 5000 ms
+
+  @xen_028 @library_refreshed
+  Scenario: The list is made again when a script starts, from the library an earlier script stored
+    Given I call "VariableService.SaveTable" with
+      """
+      { "local_id": "{{Acme.local_id}}", "scope": "globals", "rows": [ { "key": "library", "value": "pm.test('old', () => {});", "enabled": true } ] }
+      """
+    And the workspace file "acme/collections/live/inner/s.yaml" contains
+      """
+      xenon: 1
+      kind: request
+      id: {{s}}
+      name: S
+      method: GET
+      url: "{{api}}/s"
+      scripts:
+        preRequest: |
+          pm.globals.set("library", "pm.test('first', () => {}); pm.sendRequest('{{api}}/slow', () => { pm.test('second', () => {}); });");
+        postResponse: |
+          eval(pm.globals.get("library"));
+      """
+    And the "GET" requests to "/s" respond after 400ms
+    And the "GET" requests to "/slow" respond after 1500ms
+    When I call "RunnerService.Start" with
+      """
+      { "local_id": "{{Acme.local_id}}", "item_id": "{{live}}", "config": { "type": "functional", "rows": [{ "request_id": "{{s}}", "alias_id": "", "selected": true }], "functional": { "iterations": 1, "data_file": "", "delay_ms": 0, "persist_responses": false, "disable_logs": false, "stop_on_error": false, "keep_variable_values": true, "skip_stored_cookies": false, "save_cookies": false }, "environment_id": "" } }
+      """
+    Then the call should succeed
+    And I save the response field "id" as "run"
+    And a "runner:progress" event with the field "progress.live.steps.3.state" equal to "running" should have been emitted within 1000 ms
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.0.label" equal to "old"
+    And a "runner:progress" event with the field "progress.live.steps.4.checks.1.state" equal to "running" should have been emitted within 3000 ms
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.0.label" equal to "first"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.0.state" equal to "passed"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.1.label" equal to "GET {{api}}/slow"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.2.label" equal to "second"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.2.state" equal to "waiting"
+    And the last "runner:progress" event should contain the field "progress.live.steps.4.checks.2.expected" equal to "true"
+    And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 5000 ms
+
+  @xen_028 @library_masked
+  Scenario: A secret value in a listed name is masked before the check runs
+    Given the keychain is available
+    And I call "VariableService.SaveTable" with
+      """
+      { "local_id": "{{Acme.local_id}}", "scope": "globals", "rows": [ { "key": "api_key", "secret": true, "secret_value": "s3cr3t-key", "enabled": true } ] }
+      """
+    And the workspace file "acme/collections/live/inner/s.yaml" contains
+      """
+      xenon: 1
+      kind: request
+      id: {{s}}
+      name: S
+      method: GET
+      url: "{{api}}/s"
+      scripts:
+        postResponse: |
+          pm.test("uses " + pm.globals.get("api_key"), () => {});
+          pm.sendRequest("{{api}}/slow?key=" + pm.globals.get("api_key"), () => {});
+      """
+    When I call "RunnerService.Start" with
+      """
+      { "local_id": "{{Acme.local_id}}", "item_id": "{{live}}", "config": { "type": "functional", "rows": [{ "request_id": "{{s}}", "alias_id": "", "selected": true }], "functional": { "iterations": 1, "data_file": "", "delay_ms": 0, "persist_responses": false, "disable_logs": false, "stop_on_error": false, "keep_variable_values": true, "skip_stored_cookies": false, "save_cookies": false }, "environment_id": "" } }
+      """
+    Then the call should succeed
+    And I save the response field "id" as "run"
+    And a "runner:progress" event with the field "progress.live.steps.2.state" equal to "running" should have been emitted within 1000 ms
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.0.label" equal to "uses •••••"
+    And the last "runner:progress" event should contain the field "progress.live.steps.3.checks.1.label" equal to "GET {{api}}/slow?key=•••••"
     And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 5000 ms
 
   @masked
