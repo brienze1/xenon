@@ -2,8 +2,6 @@ package sandbox
 
 import (
 	"context"
-	"reflect"
-	"slices"
 	"strings"
 
 	"github.com/dop251/goja/ast"
@@ -14,10 +12,8 @@ import (
 	"github.com/brienze1/xenon/pkg/logger"
 )
 
-var astPackage = reflect.TypeFor[ast.Program]().PkgPath()
-
-// Scan lists the pm.test and pm.sendRequest calls of a script's source in source order, ignoring comments and
-// strings; a script that does not parse has none.
+// Scan lists the pm.test and pm.sendRequest calls a script can reach, in source order, ignoring comments and strings;
+// a script that does not parse has none.
 func (w *scriptRunnerWebservice) Scan(ctx context.Context, script entity.ScriptRef) entity.ScriptScan {
 	logger.Debug(ctx, "Started", map[string]any{"script": script.Label()})
 
@@ -31,10 +27,7 @@ func (w *scriptRunnerWebservice) Scan(ctx context.Context, script entity.ScriptR
 		logger.Debug(ctx, "Finished", map[string]any{"script": script.Label(), "calls": 0})
 		return scan
 	}
-	calls := make([]*ast.CallExpression, 0)
-	collectCalls(reflect.ValueOf(program), &calls)
-	slices.SortStableFunc(calls, func(a, b *ast.CallExpression) int { return int(a.Idx0()) - int(b.Idx0()) })
-	for _, call := range calls {
+	for _, call := range reachableCalls(program) {
 		if scanned, found := scannedCall(call); found {
 			scan.Calls = append(scan.Calls, scanned)
 		}
@@ -42,32 +35,6 @@ func (w *scriptRunnerWebservice) Scan(ctx context.Context, script entity.ScriptR
 
 	logger.Debug(ctx, "Finished", map[string]any{"script": script.Label(), "calls": len(scan.Calls)})
 	return scan
-}
-
-func collectCalls(value reflect.Value, calls *[]*ast.CallExpression) {
-	switch value.Kind() {
-	case reflect.Pointer, reflect.Interface:
-		if value.IsNil() {
-			return
-		}
-		if call, isCall := value.Interface().(*ast.CallExpression); isCall && value.Kind() == reflect.Pointer {
-			*calls = append(*calls, call)
-		}
-		collectCalls(value.Elem(), calls)
-	case reflect.Slice:
-		for index := range value.Len() {
-			collectCalls(value.Index(index), calls)
-		}
-	case reflect.Struct:
-		if value.Type().PkgPath() != astPackage {
-			return
-		}
-		for index := range value.NumField() {
-			if value.Type().Field(index).IsExported() {
-				collectCalls(value.Field(index), calls)
-			}
-		}
-	}
 }
 
 func scannedCall(call *ast.CallExpression) (entity.ScannedCall, bool) {

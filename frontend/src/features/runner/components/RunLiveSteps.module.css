@@ -108,6 +108,36 @@
   text-decoration: line-through;
 }
 
+.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.fold:hover {
+  color: var(--color-text);
+}
+
+.foldIcon {
+  width: 12px;
+  height: 12px;
+  margin-left: -2px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
+.fold[aria-expanded='true'] .foldIcon {
+  transform: rotate(90deg);
+}
+
 .consoleBlock {
   display: flex;
   flex-direction: column;
