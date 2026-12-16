@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/button/Button'
 import { Dropdown } from '@/shared/ui/dropdown/Dropdown'
 import { MethodBadge } from '@/shared/ui/method-badge/MethodBadge'
 import { OUTCOME_LABELS, STATE_LABELS, STATUS_LABELS } from '@/features/runner/lib/labels'
+import { finishedSteps } from '@/features/runner/lib/finished-steps'
 import { filterCounts, listedResults, RESULT_FILTERS, resultItems, runningItemIndex, type ListedResult, type ResultItem } from '@/features/runner/lib/results'
 import { useElapsed } from '@/features/runner/hooks/use-elapsed'
 import { useFollowCurrentLine } from '@/features/runner/hooks/use-follow-current-line'
@@ -17,6 +18,7 @@ import { useFollowRunningRow } from '@/features/runner/hooks/use-follow-running-
 import type { ResultFilter, RunnerSlots } from '@/features/runner/model'
 import { useRunnerStore } from '@/features/runner/store'
 import { PerformanceResults } from './PerformanceResults'
+import { RunConsole } from './RunConsole'
 import { RunLiveSteps, RunSteps } from './RunLiveSteps'
 import { RunningRowDetail, RunRowDetail } from './RunRowDetail'
 import styles from './RunResults.module.css'
@@ -194,7 +196,6 @@ function RowResults({ run, slots }: RowResultsProps) {
                         row={item.result.row}
                         expanded={expanded.has(item.result.index)}
                         selected={openIndex === item.result.index}
-                        tests={slots.tests}
                         onToggle={() => toggle(item.result.index)}
                         onOpen={() => setOpenIndex(item.result.index)}
                       />
@@ -310,12 +311,11 @@ interface ResultRowProps {
   row: RunRowResult
   expanded: boolean
   selected: boolean
-  tests: RunnerSlots['tests']
   onToggle: () => void
   onOpen: () => void
 }
 
-function ResultRow({ row, expanded, selected, tests, onToggle, onOpen }: ResultRowProps) {
+function ResultRow({ row, expanded, selected, onToggle, onOpen }: ResultRowProps) {
   const name = displayName(row)
   return (
     <div className={cn(styles.row, selected && styles.selected)}>
@@ -337,13 +337,13 @@ function ResultRow({ row, expanded, selected, tests, onToggle, onOpen }: ResultR
       </div>
       {expanded ? (
         <div role="group" aria-label={`Details of ${name}`} tabIndex={0} className={styles.expansion}>
-          {row.steps.length > 0 ? <RunSteps steps={row.steps} checks={false} /> : null}
+          <RunSteps steps={finishedSteps(row)} />
+          {row.tests.length === 0 ? <p className={styles.none}>No tests</p> : null}
           {row.error ? (
             <p role="alert" className={styles.rowError}>
               {row.error}
             </p>
           ) : null}
-          {tests(row.tests, row.testSummary)}
           {row.scriptErrors.length > 0 ? (
             <ul className={styles.scriptErrors} aria-label="Script errors">
               {row.scriptErrors.map((failure, index) => (
@@ -354,15 +354,7 @@ function ResultRow({ row, expanded, selected, tests, onToggle, onOpen }: ResultR
               ))}
             </ul>
           ) : null}
-          {row.console.length > 0 ? (
-            <ul className={styles.console} aria-label="Console">
-              {row.console.map((entry) => (
-                <li key={entry.id} data-level={entry.level} translate="no">
-                  {entry.summary}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          {row.console.length > 0 ? <RunConsole entries={row.console} /> : null}
         </div>
       ) : null}
     </div>

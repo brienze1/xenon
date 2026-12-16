@@ -24,7 +24,6 @@ const { readyTarget, run, runConfig, runPlan, runRow, runSummaryView } = await i
 const { RunResults } = await import('./RunResults')
 
 const slots: RunnerSlots = {
-  tests: (tests) => <p>Tests: {tests.map((test) => `${test.name}=${test.status}`).join(', ')}</p>,
   response: (key, result: SendResult) => (
     <p>
       Response {key} {result.statusCode}
@@ -51,6 +50,15 @@ function seed(shown = run()) {
 
 function results() {
   return screen.getByRole('list', { name: 'Run results' })
+}
+
+function stepLines() {
+  return [...screen.getByRole('list', { name: 'Steps' }).querySelectorAll('p, li li')].map((line) => line.textContent)
+}
+
+function requestEntry(id: string, statusCode: number | null, error: string | null = null) {
+  const response = { statusCode: statusCode ?? 0, statusText: '', timeMs: 1, sizeBytes: 0, error, headers: null, body: null, bodyUrl: null, contentType: '', isBinary: false }
+  return { ...consoleEntry(id, `GET /${id}`), kind: 'request' as const, level: 'error' as const, response: statusCode === null ? null : response }
 }
 
 function consoleEntry(id: string, summary: string) {
@@ -126,7 +134,7 @@ describe('RunResults', () => {
             aliasName: 'mx-test-user',
             url: 'https://api.test/login',
             status: 201,
-            tests: [{ index: 0, name: 'is created', status: 'passed', errorMessage: '', scriptLabel: '', async: false }],
+            tests: [{ index: 0, name: 'is created', status: 'passed', errorMessage: '', scriptLabel: 'Login · Post-response', async: false }],
             scriptErrors: [{ kind: 'error', message: 'boom', line: null, column: null, scriptLabel: 'Login · Post-response' }],
             console: [
               {
@@ -158,7 +166,7 @@ describe('RunResults', () => {
     const toggle = within(row).getByRole('button', { name: 'Details of Login · mx-test-user' })
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('Tests: is created=passed')).toBeInTheDocument()
+    expect(stepLines()).toEqual(['RequestPassed', 'Login · Post-responseFailed', 'is createdPassed'])
     expect(within(screen.getByRole('list', { name: 'Script errors' })).getByRole('listitem')).toHaveTextContent('Login · Post-response: boom')
     expect(within(screen.getByRole('list', { name: 'Console' })).getByRole('listitem')).toHaveTextContent('hello from the script')
   })
@@ -254,6 +262,19 @@ describe('RunResults', () => {
     expect(screen.getByRole('button', { name: 'Run again' })).toBeDisabled()
   })
 
+  it('keeps an answered request neutral with its status, and red the ones with no response', async () => {
+    const entries = [requestEntry('taken', 409), requestEntry('down', 0), requestEntry('old', null), { ...consoleEntry('k', 'careful'), level: 'warn' as const }]
+    render(<RunResults itemId="c1" run={seed(run({ rows: [runRow(0, { name: 'Login', console: entries })] }))} slots={slots} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Details of Login' }))
+    const lines = within(screen.getByRole('list', { name: 'Console' })).getAllByRole('listitem')
+    expect(lines.map((line) => [line.textContent, line.dataset.level])).toEqual([
+      ['GET /taken 409', 'info'],
+      ['GET /down', 'error'],
+      ['GET /old', 'info'],
+      ['careful', 'warn'],
+    ])
+  })
+
   it('stacks an expanded row’s parts in normal flow and caps the panel at 320 px', async () => {
     injectStylesheets('src/features/runner/components/RunResults.module.css')
     const shown = seed(
@@ -287,7 +308,7 @@ describe('RunResults', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Details of Login · mx-test-user' }))
     const details = screen.getByRole('group', { name: 'Details of Login · mx-test-user' })
     expect(details).toHaveAttribute('tabindex', '0')
-    expect(details).toHaveTextContent('Tests:')
+    expect(details).toHaveTextContent('No tests')
     within(row).getByRole('button', { name: 'Login · mx-test-user' }).focus()
     await userEvent.tab()
     expect(details).toHaveFocus()
@@ -299,7 +320,7 @@ describe('RunResults', () => {
     render(<RunResults itemId="c1" run={shown} slots={slots} />)
     await userEvent.click(screen.getAllByRole('button', { name: 'Details of Login' })[0]!)
     await userEvent.click(screen.getByRole('button', { name: 'Details of Get order' }))
-    const items = within(results()).getAllByRole('listitem')
+    const items = [...results().children] as HTMLElement[]
     items.forEach((item, position) => {
       expect(item.dataset.index).toBe(String(position))
       expect(item.style.height).toBe('')
@@ -429,6 +450,18 @@ describe('RunResults', () => {
       render(<RunResults itemId="c1" run={shown} slots={slots} />)
       await userEvent.click(within(results()).getByRole('button', { name: 'R1' }))
       expect(within(screen.getByRole('complementary', { name: 'R1 details' })).getByRole('status')).toHaveTextContent('Running…')
+    })
+
+    it('shows a request of the running row in red only when no response came back', async () => {
+      const shown = liveRun()
+      const live = { ...shown.progress.live!, console: [requestEntry('taken', 409), requestEntry('down', 0, 'refused')] }
+      render(<RunResults itemId="c1" run={seed({ ...shown, progress: { ...shown.progress, live } })} slots={slots} />)
+      await userEvent.click(within(results()).getByRole('button', { name: 'Details of R1' }))
+      const lines = within(screen.getByRole('list', { name: 'Console' })).getAllByRole('listitem')
+      expect(lines.map((line) => [line.textContent, line.dataset.level])).toEqual([
+        ['GET /taken 409', 'info'],
+        ['GET /down', 'error'],
+      ])
     })
 
     it('shows a stopped run’s rows that never ran as Not run, and the stopped row’s steps', async () => {

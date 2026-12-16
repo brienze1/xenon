@@ -1,4 +1,4 @@
-import type { RunCheckState, RunRowOutcome, RunRowState, RunStatus, RunStepPhase, RunStepState, RunType } from '@/platform/mappers/runner'
+import type { RunCheckState, RunRowOutcome, RunRowState, RunRowStep, RunStatus, RunStepPhase, RunStepState, RunType } from '@/platform/mappers/runner'
 
 export const STATUS_LABELS: Record<RunStatus, string> = {
   running: 'Running',
@@ -49,4 +49,8 @@ export const CHECK_STATE_LABELS: Record<RunCheckState, string> = {
   skipped: 'Skipped',
   done: 'Done',
   not_run: 'Not run',
+}
+
+export function stepName({ phase, ownerName }: RunRowStep): string {
+  return phase === 'request' ? PHASE_LABELS.request : `${ownerName} · ${PHASE_LABELS[phase]}`
 }

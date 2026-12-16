@@ -3,7 +3,8 @@ package service
 import "github.com/brienze1/xenon/internal/domain/entity"
 
 type sendObserver interface {
-	planned(steps []entity.RunRowStep)
+	planned(steps func() []entity.RunRowStep)
+	stepListed(step int, scan func() entity.ScriptScan)
 	stepStarted(step int)
 	stepFinished(step int, failed bool, tests []entity.TestResult)
 	skipRest(from int)
@@ -14,7 +15,9 @@ type sendObserver interface {
 
 type unobservedSend struct{}
 
-func (unobservedSend) planned([]entity.RunRowStep) {}
+func (unobservedSend) planned(func() []entity.RunRowStep) {}
+
+func (unobservedSend) stepListed(int, func() entity.ScriptScan) {}
 
 func (unobservedSend) stepStarted(int) {}
 

@@ -1,6 +1,9 @@
 package entity
 
 import (
+	"slices"
+
+	"github.com/brienze1/xenon/internal/domain/enums"
 	"github.com/brienze1/xenon/internal/domain/enums/runcheckkind"
 	"github.com/brienze1/xenon/internal/domain/enums/runcheckstate"
 	"github.com/brienze1/xenon/internal/domain/enums/runstepstate"
@@ -21,6 +24,15 @@ func NewRunRowLive() *RunRowLive {
 
 func (l *RunRowLive) Plan(steps []RunRowStep) {
 	l.Steps = steps
+}
+
+// List replaces the checks of a step that has not recorded any yet.
+func (l *RunRowLive) List(step int, scan ScriptScan) {
+	if !l.has(step) {
+		return
+	}
+	l.Steps[step].Checks = NewRunChecks(scan)
+	l.follow(step)
 }
 
 func (l *RunRowLive) StartStep(step int) {
@@ -64,37 +76,26 @@ func (l *RunRowLive) SkipRest(from int) {
 	}
 }
 
-// RecordTest resolves the expected test with the same literal name, else the first non-literal one, else appends it.
+// RecordTest resolves the expected test that matches the name, else appends it.
 func (l *RunRowLive) RecordTest(step int, test TestResult) {
 	if !l.has(step) {
 		return
 	}
 	l.Steps[step].recorded++
-	at := l.match(step, func(check RunCheck) bool { return check.isTest() && check.LiteralName == test.Name })
-	if at < 0 {
-		at = l.match(step, func(check RunCheck) bool { return check.isTest() && check.LiteralName == "" })
-	}
-	if at < 0 {
-		at = l.append(step, RunCheck{Kind: runcheckkind.Test})
-	}
+	at := l.matchOrAppend(step, runcheckkind.Test, test.Name)
 	l.Steps[step].Checks[at] = l.Steps[step].Checks[at].withTest(test)
 	l.follow(step)
 }
 
-// StartRequest marks the expected pm.sendRequest with the same literal method and URL, else the first non-literal
-// one, else an appended one, as running; it returns that check for FinishRequest.
+// StartRequest marks the expected pm.sendRequest that matches the method and URL, else an appended one, as running;
+// it returns that check for FinishRequest.
 func (l *RunRowLive) StartRequest(step int, method, url string) int {
 	if !l.has(step) {
 		return -1
 	}
-	isRequest := func(check RunCheck) bool { return check.Kind == runcheckkind.SendRequest }
-	at := l.match(step, func(check RunCheck) bool { return isRequest(check) && check.Method == method && check.URL == url })
-	if at < 0 {
-		at = l.match(step, func(check RunCheck) bool { return isRequest(check) && check.URL == "" })
-	}
-	if at < 0 {
-		at = l.append(step, RunCheck{Kind: runcheckkind.SendRequest, Label: method + " " + url})
-	}
+	text := method + " " + url
+	at := l.matchOrAppend(step, runcheckkind.SendRequest, text)
+	l.Steps[step].Checks[at].Label = text
 	l.Steps[step].Checks[at].State = runcheckstate.Running
 	l.Steps[step].Checks[at].inFlight = true
 	l.follow(step)
@@ -152,18 +153,21 @@ func (l *RunRowLive) has(step int) bool {
 	return step >= 0 && step < len(l.Steps)
 }
 
-func (l *RunRowLive) match(step int, matches func(RunCheck) bool) int {
-	for index, check := range l.Steps[step].Checks {
-		if check.isUnmatched() && matches(check) {
-			return index
+func (l *RunRowLive) matchOrAppend(step int, kind enums.RunCheckKind, text string) int {
+	matches := []func(RunCheck) bool{
+		func(check RunCheck) bool { return check.hasExactly(text) },
+		func(check RunCheck) bool { return check.fits(text) },
+		RunCheck.isUnnamed,
+	}
+	for _, match := range matches {
+		at := slices.IndexFunc(l.Steps[step].Checks, func(check RunCheck) bool {
+			return check.Kind == kind && check.isUnmatched() && match(check)
+		})
+		if at >= 0 {
+			return at
 		}
 	}
-	return -1
-}
-
-func (l *RunRowLive) append(step int, check RunCheck) int {
-	check.State = runcheckstate.Waiting
-	l.Steps[step].Checks = append(l.Steps[step].Checks, check)
+	l.Steps[step].Checks = append(l.Steps[step].Checks, RunCheck{Kind: kind, State: runcheckstate.Waiting})
 	return len(l.Steps[step].Checks) - 1
 }
 

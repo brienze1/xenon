@@ -7,5 +7,5 @@ import (
 )
 
 type ScanScript interface {
-	Scan(ctx context.Context, script entity.ScriptRef) entity.ScriptScan
+	Scan(ctx context.Context, script entity.ScriptRef, scope entity.ScriptContext) entity.ScriptScan
 }

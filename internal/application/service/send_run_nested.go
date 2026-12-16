@@ -26,11 +26,13 @@ func (r sendRun) Send(ctx context.Context, request entity.Request, scopes entity
 	resolved, _ := usecase.ResolveRequestVariables(request, nil, variables, r.dynamic(ctx))
 	effective := usecase.ResolveEffectiveRequest(resolved, nil, r.root).WithCookieJar(r.jarId)
 	effective = effective.WithAutoHeaders(usecase.ComputeAutoHeaders(effective, r.appVersion, r.pipeline.cookies.header(ctx, r.jarId, effective)))
-	check := r.observe.requestStarted(r.step, effective.Method, effective.URL)
+	mask := r.mask(append(slices.Clone(r.secrets), variables.SecretValues()...))
+	url, _ := mask(effective.URL)
+	check := r.observe.requestStarted(r.step, effective.Method, url)
 	response := r.pipeline.sendHttpRequest.Send(ctx, effective).WithMaskedValues(r.secrets)
 	r.observe.requestFinished(r.step, check, response.Error != nil)
 	sent := entity.NewSentNestedRequest(effective, response)
-	r.log(ctx, r.requestEntry(effective, response, true).WithSecretsMasked(r.mask(append(slices.Clone(r.secrets), variables.SecretValues()...))))
+	r.log(ctx, r.requestEntry(effective, response, true).WithSecretsMasked(mask))
 
 	logger.Info(ctx, "Finished", map[string]any{"request": request, "result": sent})
 	return sent

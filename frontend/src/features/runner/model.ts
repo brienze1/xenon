@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { AppError } from '@/platform/errors'
 import type { EnvironmentSummary } from '@/platform/mappers/environment'
-import type { SendResult, TestResult, TestSummary } from '@/platform/mappers/request'
+import type { SendResult } from '@/platform/mappers/request'
 import type { Run, RunConfig, RunPlanRow, RunStatus, RunSummaryView, RunTarget } from '@/platform/mappers/runner'
 import type { ContainerKind } from '@/platform/mappers/tree'
 import type { MissingSecrets, SendConfirmation } from '@/platform/services/requests'
@@ -64,10 +64,8 @@ export interface RunFinishedNotice {
   failed: number
 }
 
-/** What the app renders inside the Runner for a row: the response viewer's test list and response parts. */
+/** What the app renders inside the Runner for a row: the response viewer's response parts. */
 export interface RunnerSlots {
-  /** A row's tests, rendered by the response viewer's Test Results. */
-  tests: (tests: readonly TestResult[], summary: TestSummary) => ReactNode
   /** A persisted response: status line, headers and the body keyed by `responseKey`. */
   response: (responseKey: string, result: SendResult) => ReactNode
 }
