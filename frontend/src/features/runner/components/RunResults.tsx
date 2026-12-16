@@ -12,6 +12,7 @@ import { MethodBadge } from '@/shared/ui/method-badge/MethodBadge'
 import { OUTCOME_LABELS, STATE_LABELS, STATUS_LABELS } from '@/features/runner/lib/labels'
 import { filterCounts, listedResults, RESULT_FILTERS, resultItems, runningItemIndex, type ListedResult, type ResultItem } from '@/features/runner/lib/results'
 import { useElapsed } from '@/features/runner/hooks/use-elapsed'
+import { useFollowCurrentLine } from '@/features/runner/hooks/use-follow-current-line'
 import { useFollowRunningRow } from '@/features/runner/hooks/use-follow-running-row'
 import type { ResultFilter, RunnerSlots } from '@/features/runner/model'
 import { useRunnerStore } from '@/features/runner/store'
@@ -286,11 +287,17 @@ function ListedRow({ result, live, rowStartedAt, expanded, selected, onToggle, o
         <span className={styles.metric}>{running ? <Elapsed startedAt={rowStartedAt} /> : '—'}</span>
         <span className={styles.metric}>—</span>
       </div>
-      {running && expanded ? (
-        <div role="group" aria-label={`Details of ${name}`} tabIndex={0} className={styles.expansion}>
-          {live ? <RunLiveSteps live={live} /> : <p className={styles.none}>Running…</p>}
-        </div>
-      ) : null}
+      {running && expanded ? <RunningExpansion name={name} live={live} /> : null}
+    </div>
+  )
+}
+
+/** The expanded area of the running row; it keeps the executing line in view. */
+function RunningExpansion({ name, live }: { name: string; live: RunRowLive | null }) {
+  const { areaRef, sync } = useFollowCurrentLine(live)
+  return (
+    <div ref={areaRef} role="group" aria-label={`Details of ${name}`} tabIndex={0} className={styles.expansion} onScroll={sync}>
+      {live ? <RunLiveSteps live={live} onFold={sync} /> : <p className={styles.none}>Running…</p>}
     </div>
   )
 }

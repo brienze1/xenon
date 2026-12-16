@@ -386,6 +386,44 @@ describe('RunResults', () => {
       expect(container.querySelector('[aria-live]')).toBeNull()
     })
 
+    function withChecks(...states: { step: 'passed' | 'running' | 'not_run'; checks: ('passed' | 'failed' | 'not_run')[] }[]) {
+      const shown = liveRun()
+      const steps = states.map(({ step, checks }, at) => ({
+        phase: 'pre_request' as const,
+        ownerKind: 'request',
+        ownerName: `S${at}`,
+        state: step,
+        checks: checks.map((state, index) => ({ kind: 'test' as const, label: `S${at} ${state} ${index}`, state, error: '', expected: true })),
+      }))
+      return { ...shown, progress: { ...shown.progress, live: { steps, console: [], earlierConsole: 0 } } }
+    }
+
+    it('folds a step’s Not run checks into one line after the others, opened per step by keyboard', async () => {
+      const shown = seed(withChecks({ step: 'passed', checks: ['not_run', 'passed', 'not_run', 'failed', 'not_run'] }, { step: 'not_run', checks: ['not_run'] }, { step: 'running', checks: ['passed'] }))
+      render(<RunResults itemId="c1" run={shown} slots={slots} />)
+      await userEvent.click(within(results()).getByRole('button', { name: 'Details of R1' }))
+      const first = within(screen.getByRole('list', { name: 'Checks of S0 · Pre-request' }))
+      expect(first.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['S0 passed 1Passed', 'S0 failed 3Failed', '3 not run'])
+      const fold = first.getByRole('button', { name: '3 not run' })
+      expect(fold).toHaveAttribute('aria-expanded', 'false')
+      fold.focus()
+      await userEvent.keyboard('{Enter}')
+      expect(fold).toHaveAttribute('aria-expanded', 'true')
+      expect(within(first.getByRole('list', { name: 'Not run checks of S0 · Pre-request' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['S0 not_run 0Not run', 'S0 not_run 2Not run', 'S0 not_run 4Not run'])
+      expect(screen.getByRole('button', { name: '1 not run' })).toHaveAttribute('aria-expanded', 'false')
+      expect(within(screen.getByRole('list', { name: 'Checks of S2 · Pre-request' })).queryByRole('button')).toBeNull()
+      await userEvent.keyboard('{Enter}')
+      expect(screen.queryByText('S0 not_run 0')).toBeNull()
+    })
+
+    it('marks the line the expanded area follows', async () => {
+      const { container } = render(<RunResults itemId="c1" run={seed(liveRun())} slots={slots} />)
+      await userEvent.click(within(results()).getByRole('button', { name: 'Details of R1' }))
+      const current = container.querySelectorAll('[data-current]')
+      expect(current).toHaveLength(1)
+      expect(current[0]).toHaveTextContent('GET https://x/f')
+    })
+
     it('opens the running row’s detail as Running…', async () => {
       const shown = seed(liveRun())
       render(<RunResults itemId="c1" run={shown} slots={slots} />)
