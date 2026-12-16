@@ -33,7 +33,7 @@ Runner colours requests by whether they were answered, and draws finished rows w
 
 | Principle | Result |
 |---|---|
-| I. Local-first | Pass: no stored file changes |
+| I. Local-first | Pass: one optional field in stored runs |
 | II. Secrets never leak | Pass: known text is masked with the send's secrets before it enters the live row |
 | III. Go owns all logic | Pass: Go follows scripts; the UI groups tests and colours lines |
 | IV. Architecture skills are law | Pass: domain value object, existing use case and webservice adapters |

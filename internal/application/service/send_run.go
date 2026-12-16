@@ -34,6 +34,27 @@ type sendRun struct {
 	step       int
 }
 
+func (r sendRun) plan(ctx context.Context, owners []entity.ScriptOwner, execution *entity.SendExecution) {
+	r.observe.planned(func() []entity.RunRowStep {
+		pre := r.scanned(ctx, execution, usecase.CollectScriptChain(owners, scriptphase.PreRequest))
+		post := r.scanned(ctx, execution, usecase.CollectScriptChain(owners, scriptphase.PostResponse))
+		return entity.NewRunRowSteps(pre, post)
+	})
+}
+
+func (r sendRun) scanned(ctx context.Context, execution *entity.SendExecution, chain []entity.ScriptRef) []entity.ScriptScanned {
+	scanned := make([]entity.ScriptScanned, 0, len(chain))
+	for _, script := range chain {
+		scanned = append(scanned, entity.ScriptScanned{Script: script, Scan: r.scan(ctx, execution, script)})
+	}
+	return scanned
+}
+
+func (r sendRun) scan(ctx context.Context, execution *entity.SendExecution, script entity.ScriptRef) entity.ScriptScan {
+	scope := execution.ScriptContext(entity.ScriptContext{IterationData: r.runContext.IterationData})
+	return r.pipeline.scanScript.Scan(ctx, script, scope).WithSecretsMasked(r.mask(r.secretsOf(execution)))
+}
+
 func (r sendRun) execute(ctx context.Context, tabId string, request entity.Request, ancestors []entity.Collection, owners []entity.ScriptOwner, execution *entity.SendExecution) error {
 	location := request.Location(ancestors)
 	pre := usecase.CollectScriptChain(owners, scriptphase.PreRequest)
@@ -59,12 +80,13 @@ func (r sendRun) execute(ctx context.Context, tabId string, request entity.Reque
 func (r sendRun) runScripts(ctx context.Context, execution *entity.SendExecution, request entity.Request, location []string, chain []entity.ScriptRef, firstStep int) {
 	for offset, script := range chain {
 		step := firstStep + offset
-		r.observe.stepStarted(step)
 		before, vaultBefore := execution.Scopes, cloneVault(execution.Vault)
 		cookies := execution.ScriptCookies()
 		info := r.runContext.ScriptInfo(entity.NewScriptInfo(request.ID, request.Name, script.OwnerName, location))
 		base := entity.NewScriptContext(info, r.runContext.IterationData, cookies, cookies, r.dynamic(ctx), r.console(ctx, execution, script))
 		base.Tests = r.tests(execution, step)
+		r.observe.stepListed(step, func() entity.ScriptScan { return r.scan(ctx, execution, script) })
+		r.observe.stepStarted(step)
 		run := r.pipeline.runScript.Run(ctx, script, execution.ScriptContext(base), r.calledBy(script, step), r, r.settings)
 		mask := r.mask(r.secretsOf(execution))
 		execution.AddRun(run)

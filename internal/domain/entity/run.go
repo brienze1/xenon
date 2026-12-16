@@ -198,7 +198,7 @@ func (r *Run) Finish(status enums.RunStatus, at time.Time) {
 }
 
 // Exported is the run as exports and the MCP runs tool show it: without the planned rows, row positions, stopped
-// steps or the live row.
+// steps, the live row or, once stored, the answers of console lines.
 func (r *Run) Exported() Run {
 	exported := *r
 	exported.Planned = []RunPlannedRow{}
@@ -206,6 +206,9 @@ func (r *Run) Exported() Run {
 	for _, row := range r.Rows {
 		row.Position = 0
 		row.Steps = nil
+		if !r.IsActive() {
+			row = row.WithoutConsoleResponses()
+		}
 		rows = append(rows, row)
 	}
 	exported.Rows = rows

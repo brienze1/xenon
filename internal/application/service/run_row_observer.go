@@ -16,8 +16,14 @@ func newRowObserver(ctx context.Context, executor *runExecutor, run functionalRu
 	return &rowObserver{ctx: ctx, executor: executor, run: run}
 }
 
-func (o *rowObserver) planned(steps []entity.RunRowStep) {
-	o.live(func(live *entity.RunRowLive) { live.Plan(steps) })
+func (o *rowObserver) planned(steps func() []entity.RunRowStep) {
+	planned := steps()
+	o.live(func(live *entity.RunRowLive) { live.Plan(planned) })
+}
+
+func (o *rowObserver) stepListed(step int, scan func() entity.ScriptScan) {
+	listed := scan()
+	o.live(func(live *entity.RunRowLive) { live.List(step, listed) })
 }
 
 func (o *rowObserver) stepStarted(step int) {

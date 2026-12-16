@@ -11,6 +11,7 @@ import (
 type RunConsoleEntry struct {
 	CreatedAt time.Time     `json:"created_at"`
 	Script    *RunScriptRef `json:"script,omitempty"`
+	Status    *int          `json:"status,omitempty"`
 	Id        string        `json:"id"`
 	SendId    string        `json:"send_id"`
 	Kind      string        `json:"kind"`
@@ -37,6 +38,9 @@ func NewRunConsoleEntry(entry entity.ConsoleEntry) RunConsoleEntry {
 		Masked:    entry.Masked,
 		Nested:    entry.Nested,
 	}
+	if entry.Response != nil {
+		model.Status = &entry.Response.StatusCode
+	}
 	if entry.Script != nil {
 		script := NewRunScriptRef(*entry.Script)
 		model.Script = &script
@@ -57,6 +61,9 @@ func (r *RunConsoleEntry) ToEntity() entity.ConsoleEntry {
 		Column:    r.Column,
 		Masked:    r.Masked,
 		Nested:    r.Nested,
+	}
+	if r.Status != nil {
+		entry.Response = &entity.Response{StatusCode: *r.Status}
 	}
 	if r.Script != nil {
 		script := r.Script.ToEntity()

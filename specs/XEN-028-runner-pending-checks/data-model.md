@@ -1,6 +1,7 @@
 # Data model: XEN-028
 
-Nothing stored changes.
+One optional stored field is added: a console line of a run keeps `status`, the answer's status code (0: no
+response). Runs stored before it have none. Exports and MCP leave it out.
 
 ## KnownText (value object)
 

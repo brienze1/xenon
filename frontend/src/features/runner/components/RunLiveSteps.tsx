@@ -1,19 +1,18 @@
 import { useEffect, useId, useState } from 'react'
 import type { RunCheck, RunRowLive, RunRowStep } from '@/platform/mappers/runner'
-import { CHECK_STATE_LABELS, PHASE_LABELS, STEP_STATE_LABELS } from '@/features/runner/lib/labels'
+import { CHECK_STATE_LABELS, STEP_STATE_LABELS, stepName } from '@/features/runner/lib/labels'
 import { currentLine, type CurrentLine } from '@/features/runner/lib/live-steps'
+import { RunConsole } from './RunConsole'
 import styles from './RunLiveSteps.module.css'
 
 interface RunStepsProps {
   steps: readonly RunRowStep[]
-  /** Shows each step's checks under it (the live view); a stopped row's stored steps have none. */
-  checks?: boolean
   /** Called after a fold of Not run checks opens or closes. */
   onFold?: () => void
 }
 
-/** The steps of a row in execution order, each with its state and, live, its pm.test and pm.sendRequest checks. */
-export function RunSteps({ steps, checks = true, onFold }: RunStepsProps) {
+/** The steps of a row in execution order, running or finished, each with its state and its checks. */
+export function RunSteps({ steps, onFold }: RunStepsProps) {
   const current = currentLine(steps)
   return (
     <ol className={styles.steps} aria-label="Steps">
@@ -26,7 +25,7 @@ export function RunSteps({ steps, checks = true, onFold }: RunStepsProps) {
             </span>
             <span className={styles.stateLabel}>{STEP_STATE_LABELS[step.state]}</span>
           </p>
-          {checks && step.checks.length > 0 ? (
+          {step.checks.length > 0 ? (
             <ul className={styles.checks} aria-label={`Checks of ${stepName(step)}`}>
               {step.checks.map((check, at) => (check.state === 'not_run' ? null : <CheckLine key={at} check={check} current={isCurrent(current, index, at)} />))}
               <NotRunChecks checks={step.checks.filter((check) => check.state === 'not_run')} label={`Not run checks of ${stepName(step)}`} onFold={onFold} />
@@ -92,13 +91,6 @@ function isCurrent(current: CurrentLine | null, step: number, check: number): tr
   return current?.step === step && current.check === check ? true : undefined
 }
 
-function stepName(step: RunRowStep): string {
-  if (step.phase === 'request') {
-    return PHASE_LABELS.request
-  }
-  return `${step.ownerName} · ${PHASE_LABELS[step.phase]}`
-}
-
 interface RunLiveStepsProps {
   live: RunRowLive
   onFold?: () => void
@@ -112,13 +104,7 @@ export function RunLiveSteps({ live, onFold }: RunLiveStepsProps) {
       {live.console.length > 0 ? (
         <div className={styles.consoleBlock}>
           {live.earlierConsole > 0 ? <p className={styles.earlier}>{live.earlierConsole} earlier lines</p> : null}
-          <ul className={styles.console} aria-label="Console">
-            {live.console.map((entry) => (
-              <li key={entry.id} data-level={entry.level} translate="no">
-                {entry.summary}
-              </li>
-            ))}
-          </ul>
+          <RunConsole entries={live.console} />
         </div>
       ) : null}
     </div>

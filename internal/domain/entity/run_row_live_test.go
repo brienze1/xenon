@@ -16,11 +16,15 @@ func scannedScript(owner string, calls ...ScannedCall) ScriptScanned {
 }
 
 func literalTest(name string) ScannedCall {
-	return ScannedCall{Kind: runcheckkind.Test, Name: name, Literal: true}
+	return ScannedCall{Kind: runcheckkind.Test, Text: NewKnownText(name)}
 }
 
 func dynamicTest() ScannedCall {
-	return ScannedCall{Kind: runcheckkind.Test}
+	return ScannedCall{Kind: runcheckkind.Test, Text: NewUnknownText()}
+}
+
+func partialTest(before, after string) ScannedCall {
+	return ScannedCall{Kind: runcheckkind.Test, Text: NewKnownText(before).Join(NewUnknownText()).Join(NewKnownText(after))}
 }
 
 func passed(name string) TestResult {
@@ -47,7 +51,7 @@ func plannedLive(pre ...ScriptScanned) *RunRowLive {
 
 func TestNewRunRowStepsLabelsScannedCalls(t *testing.T) {
 	steps := NewRunRowSteps(
-		[]ScriptScanned{scannedScript("S", literalTest("ok"), dynamicTest(), ScannedCall{Kind: runcheckkind.SendRequest, Method: "GET", URL: "{{api}}/a", Literal: true}, ScannedCall{Kind: runcheckkind.SendRequest})},
+		[]ScriptScanned{scannedScript("S", literalTest("ok"), dynamicTest(), ScannedCall{Kind: runcheckkind.SendRequest, Text: NewKnownText("GET {{api}}/a")}, ScannedCall{Kind: runcheckkind.SendRequest, Text: NewUnknownText()})},
 		[]ScriptScanned{scannedScript("S")},
 	)
 	if len(steps) != 3 || steps[1].Phase.String() != "request" || steps[2].Phase.String() != "post_response" {
@@ -67,6 +71,9 @@ func TestRunRowLiveRecordsTests(t *testing.T) {
 	}{
 		{"literal names match", []ScannedCall{literalTest("a"), literalTest("b")}, []TestResult{passed("b"), passed("a")}, "a:passed b:passed"},
 		{"dynamic name takes the actual name", []ScannedCall{dynamicTest()}, []TestResult{passed("check 0")}, "check 0:passed"},
+		{"partly known name takes the real one", []ScannedCall{partialTest("built ", " ok")}, []TestResult{passed("built 7 ok")}, "built 7 ok:passed"},
+		{"exact before fitting before unnamed", []ScannedCall{dynamicTest(), partialTest("a", ""), literalTest("ab")}, []TestResult{passed("ab"), passed("ac"), passed("b")}, "b:passed ac:passed ab:passed"},
+		{"partly known name of another test", []ScannedCall{partialTest("built ", "")}, []TestResult{passed("other")}, "built …:waiting other:passed+"},
 		{"unmatched tests are appended", []ScannedCall{literalTest("loop"), literalTest("never")}, []TestResult{passed("loop"), passed("loop")}, "loop:passed never:waiting loop:passed+"},
 		{"failed and skipped", []ScannedCall{literalTest("a"), literalTest("b")}, []TestResult{{Name: "a", Status: teststatus.Failed, ErrorMessage: "boom"}, {Name: "b", Status: teststatus.Skipped}}, "a:failed b:skipped"},
 	}
@@ -85,7 +92,7 @@ func TestRunRowLiveRecordsTests(t *testing.T) {
 }
 
 func TestRunRowLiveCursorFollowsTheScript(t *testing.T) {
-	live := plannedLive(scannedScript("S", literalTest("first"), ScannedCall{Kind: runcheckkind.SendRequest, Method: "GET", URL: "u", Literal: true}, literalTest("after")))
+	live := plannedLive(scannedScript("S", literalTest("first"), ScannedCall{Kind: runcheckkind.SendRequest, Text: NewKnownText("GET u")}, literalTest("after")))
 	live.StartStep(0)
 	if got := checksOf(live.Steps[0]); got != "first:running GET u:waiting after:waiting" {
 		t.Errorf("started = %q", got)
@@ -101,6 +108,24 @@ func TestRunRowLiveCursorFollowsTheScript(t *testing.T) {
 	live.FinishRequest(0, ref, false)
 	if got := checksOf(live.Steps[0]); got != "first:passed GET u:done after:running" {
 		t.Errorf("done = %q", got)
+	}
+}
+
+func TestRunRowLiveListReplacesTheChecksOfAStep(t *testing.T) {
+	live := plannedLive(scannedScript("S", literalTest("old")))
+	live.List(0, ScriptScan{Calls: []ScannedCall{literalTest("new"), literalTest("next")}})
+	live.StartStep(0)
+	live.List(9, ScriptScan{})
+	if got := checksOf(live.Steps[0]); got != "new:running next:waiting" {
+		t.Errorf("checks = %q", got)
+	}
+}
+
+func TestScriptScanWithSecretsMasked(t *testing.T) {
+	scan := ScriptScan{Calls: []ScannedCall{partialTest("uses key ", " now")}}
+	masked := scan.WithSecretsMasked(func(text string) (string, bool) { return strings.ReplaceAll(text, "key", "•"), true })
+	if got := masked.Calls[0].Text.String(); got != "uses • … now" {
+		t.Errorf("masked = %q", got)
 	}
 }
 

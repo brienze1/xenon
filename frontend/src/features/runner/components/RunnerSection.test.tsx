@@ -23,7 +23,7 @@ const { useRunnerStore } = await import('@/features/runner/store')
 const { run, runPlan, runProgress, runSummaryView } = await import('@/features/runner/test-fixtures')
 const { RunnerSection } = await import('./RunnerSection')
 
-const slots: RunnerSlots = { tests: () => null, response: () => null }
+const slots: RunnerSlots = { response: () => null }
 
 const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
 

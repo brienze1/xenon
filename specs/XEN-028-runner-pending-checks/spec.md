@@ -105,7 +105,8 @@ dot, name and state word.
   makes them. A function under call is not entered again from within itself. This replaces "once, in
   source order" of XEN-027 FR-001. When the function called is known, exactly that one is followed, a
   function that is returned or kept in an object counts when it is called, and a function given to a
-  call counts as called. When it is not known, the by-name rules of XEN-027 FR-002 and FR-003 apply.
+  call counts as called. When the function called is not known, every function
+  of that name is followed, as in XEN-027 FR-003. An unknown value given to a call reaches nothing.
 - **FR-003**: The name of a test, and the method and URL of a request, MUST use what is known at the
   call: literals, parameters, constants, object members and values returned by functions of the script.
 - **FR-004**: A partly known name or URL MUST show its known parts with "…" for each unknown one. A
@@ -125,7 +126,8 @@ dot, name and state word.
 
 - **FR-010**: In the Runner's expanded rows, running and finished, a console line of a request MUST
   be red only when no response came back. An answered one is neutral and ends with its status code.
-- **FR-011**: The Console panel, its filters and stored entries MUST NOT change.
+  A stored run keeps each answer's status for this. A line stored before that has none: it is neutral, without a code.
+- **FR-011**: The Console panel and its filters MUST NOT change, nor what exports and MCP show.
 
 **One look**
 
@@ -157,4 +159,4 @@ dot, name and state word.
 
 - Showing a condition's both sides is right: what is possible is listed, what did not happen folds into "N not run".
 - The requests a script sent are not stored as checks. A finished row shows them in its console lines, as today.
-- The stored run format, exports and MCP stay as they are.
+- Exports and MCP stay as they are. A stored run gains only the optional status of its request lines.

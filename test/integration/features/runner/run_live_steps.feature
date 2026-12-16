@@ -66,10 +66,10 @@ Feature: The running row shows its scripts, request, checks and console live
       scripts:
         postResponse: |
           pm.test("status is 200", function () { pm.response.to.have.status(200); });
-          const name = "dynamic";
+          const name = ["dynamic"].pop();
           pm.test(name, function () {});
           pm.sendRequest("{{api}}/slow", function () {});
-          const target = "{{api}}/other";
+          const target = ["{{api}}/other"].pop();
           pm.sendRequest(target, function () {});
           // pm.test("commented", function () {});
           if (pm.response.code === 999) {
@@ -303,7 +303,7 @@ Feature: The running row shows its scripts, request, checks and console live
   Scenario: The checks a script reaches through a stored library are waiting before they run
     Given I call "VariableService.SaveTable" with
       """
-      { "local_id": "{{Acme.local_id}}", "scope": "globals", "rows": [ { "key": "library", "value": "(function () { const T = (name, fn) => pm.test(name, fn); const get = (path) => pm.sendRequest({ url: '{{api}}' + path, method: 'GET' }); const steps = {}; steps.build = async (kind) => { T('build ' + kind, () => {}); await get('/slow'); T(`built ${pm.response.code} ${kind}`, () => {}); }; steps.other = () => { T('never called', () => {}); }; globalThis.lib = steps; })();", "enabled": true } ] }
+      { "local_id": "{{Acme.local_id}}", "scope": "globals", "rows": [ { "key": "library", "initial_value": "(function () { const T = (name, fn) => pm.test(name, fn); const get = (path) => pm.sendRequest({ url: '{{api}}' + path, method: 'GET' }); const steps = {}; steps.build = async (kind) => { T('build ' + kind, () => {}); await get('/slow'); T(`built ${pm.response.code} ${kind}`, () => {}); }; steps.other = () => { T('never called', () => {}); }; globalThis.lib = steps; })();", "enabled": true } ] }
       """
     And the "GET" requests to "/slow" respond after 0ms
     And the workspace file "acme/collections/live/inner/s.yaml" contains
@@ -377,7 +377,7 @@ Feature: The running row shows its scripts, request, checks and console live
   Scenario: The list is made again when a script starts, from the library an earlier script stored
     Given I call "VariableService.SaveTable" with
       """
-      { "local_id": "{{Acme.local_id}}", "scope": "globals", "rows": [ { "key": "library", "value": "pm.test('old', () => {});", "enabled": true } ] }
+      { "local_id": "{{Acme.local_id}}", "scope": "globals", "rows": [ { "key": "library", "initial_value": "pm.test('old', () => {});", "enabled": true } ] }
       """
     And the workspace file "acme/collections/live/inner/s.yaml" contains
       """

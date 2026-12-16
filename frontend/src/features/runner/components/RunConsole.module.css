@@ -1,0 +1,19 @@
+.console {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  list-style: none;
+}
+
+.console [data-level='warn'] {
+  color: var(--neon-yellow);
+}
+
+.console [data-level='error'] {
+  color: var(--status-error);
+}

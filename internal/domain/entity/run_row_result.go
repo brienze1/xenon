@@ -118,6 +118,14 @@ func (r RunRowResult) WithConsole(entries []ConsoleEntry) RunRowResult {
 	return r
 }
 
+func (r RunRowResult) WithoutConsoleResponses() RunRowResult {
+	r = r.WithConsole(r.Console)
+	for index := range r.Console {
+		r.Console[index].Response = nil
+	}
+	return r
+}
+
 func (r RunRowResult) WithSecretsMasked(mask func(text string) (string, bool)) RunRowResult {
 	masker := secretMasker{mask: mask}
 	r.URL = masker.text(r.URL)

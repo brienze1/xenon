@@ -5,8 +5,7 @@
 }
 
 .steps,
-.checks,
-.console {
+.checks {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -23,6 +22,7 @@
 .stepLine,
 .check {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
@@ -31,6 +31,7 @@
 
 .stepName,
 .checkLabel {
+  max-width: calc(100% - 96px);
   min-width: 0;
   overflow: hidden;
   color: var(--color-text);
@@ -49,12 +50,13 @@
 }
 
 .checkError {
+  flex-basis: 100%;
   min-width: 0;
-  overflow: hidden;
+  padding-left: var(--space-4);
   color: var(--status-error);
   font-size: var(--font-size-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .marker {
@@ -148,20 +150,6 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
-}
-
-.console {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-}
-
-.console [data-level='warn'] {
-  color: var(--neon-yellow);
-}
-
-.console [data-level='error'] {
-  color: var(--status-error);
 }
 
 @keyframes pulse {

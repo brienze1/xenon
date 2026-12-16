@@ -160,3 +160,44 @@ Feature: A stored run keeps its planned rows and where a stopped row stopped, wh
     And the response should contain the field "planned" array length equal to 0
     And the response should contain the field "listing" array length equal to 0
     And the response field "rows.0.steps" should not exist
+
+  @xen_028 @stored_answers
+  Scenario: A finished row tells an answered request from one with no response, and exports do not change
+    Given the 1 "GET" request to "/taken" returns status 409 with the following response
+      """
+      {}
+      """
+    And the workspace file "acme/collections/live/t.yaml" contains
+      """
+      xenon: 1
+      kind: request
+      id: {{t}}
+      name: T
+      method: GET
+      url: "{{api}}/taken"
+      inheritScripts: false
+      scripts:
+        preRequest: |
+          pm.sendRequest("http://127.0.0.1:1/down", function () {});
+      """
+    When I call "RunnerService.Start" with
+      """
+      { "local_id": "{{Acme.local_id}}", "item_id": "{{live}}", "config": { "type": "functional", "rows": [{ "request_id": "{{t}}", "alias_id": "", "selected": true }], "functional": { "iterations": 1, "data_file": "", "delay_ms": 0, "persist_responses": false, "disable_logs": false, "stop_on_error": false, "keep_variable_values": true, "skip_stored_cookies": false, "save_cookies": false }, "environment_id": "" } }
+      """
+    Then the call should succeed
+    And I save the response field "id" as "run"
+    And a "runner:finished" event with the field "run_id" equal to "{{run}}" should have been emitted within 5000 ms
+    When I call "RunnerService.Get" with
+      """
+      { "local_id": "{{Acme.local_id}}", "run_id": "{{run}}" }
+      """
+    Then the call should succeed
+    And the response should contain the field "rows.0.console.0.response.status_code" equal to "0"
+    And the response should contain the field "rows.0.console.1.response.status_code" equal to "409"
+    When I call "RunnerService.Export" with
+      """
+      { "local_id": "{{Acme.local_id}}", "run_id": "{{run}}", "format": "json", "path": "{{temp_root}}/out/run.json" }
+      """
+    Then the call should succeed
+    And the file "out/run.json" should contain the field "rows.0.console" array length equal to 2
+    And the file "out/run.json" should not contain the field "rows.0.console.1.status"
